@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src blob:; connect-src https://cdn.jsdelivr.net; style-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+</head><body><script>
+addEventListener('message', event => {
+  if (event.source !== parent || !event.ports[0] || !event.data?.language) return;
+  const port=event.ports[0];
+  const bootstrap=event.data.language==='python'
+    ? `importScripts('https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js'); onmessage=async e=>{try{const p=await loadPyodide();let output='';p.setStdout({batched:s=>output+=s+'\\n'});p.setStderr({batched:s=>output+=s+'\\n'});await p.runPythonAsync(e.data);postMessage({ok:true,output:output.slice(0,50000)||'(completed with no output)'});}catch(e){postMessage({ok:false,output:String(e.message).slice(0,50000)});}};`
+    : `onmessage=e=>{let lines=[];console.log=(...x)=>{if(lines.length<500)lines.push(x.map(String).join(' '))};try{new Function(e.data)();postMessage({ok:true,output:lines.join('\\n')||'(completed with no output)'});}catch(e){postMessage({ok:false,output:String(e.message)})}};`;
+  const url=URL.createObjectURL(new Blob([bootstrap],{type:'application/javascript'}));
+  const worker=new Worker(url);
+  worker.onmessage=e=>{port.postMessage(e.data);worker.terminate();URL.revokeObjectURL(url);};
+  worker.onerror=e=>{port.postMessage({ok:false,output:e.message||'Runtime could not load. Check connectivity.'});worker.terminate();URL.revokeObjectURL(url);};
+  worker.postMessage(event.data.code);
+},{once:true});
+</script></body></html>

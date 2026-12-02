@@ -1,0 +1,162 @@
+import base64, contextlib, io, json, os, tempfile, threading, unittest, uuid
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request,urlopen
+import server
+
+class PlatformTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();server.DATA_DIR=Path(self.temp.name);server.DB_PATH=server.DATA_DIR/'test.sqlite3';server.RATE.clear()
+        os.environ['ELVORA_ADMIN_PASSWORD']='temporary-admin-password-123'
+        with contextlib.redirect_stdout(io.StringIO()):server.init_db()
+        self.http=ThreadingHTTPServer(('127.0.0.1',0),server.Handler);self.thread=threading.Thread(target=self.http.serve_forever,daemon=True);self.thread.start();self.base=f'http://127.0.0.1:{self.http.server_port}'
+        _,self.admin,self.ac=self.req('/api/auth/login',{'login':'admin','password':'temporary-admin-password-123'})
+        _,created,_=self.req('/api/staff',{'name':'Platform Intern','email':'platform@example.com','type':'intern','role':'Engineer','startDate':'2026-01-01','endDate':'2099-01-01'},self.ac,self.admin['csrf'])
+        self.pid=created['member']['id'];self.password=created['initialPassword']
+        _,self.intern,self.ic=self.req('/api/auth/login',{'login':'platform@example.com','password':self.password})
+    def tearDown(self):
+        self.http.shutdown();self.http.server_close();self.thread.join();self.temp.cleanup();os.environ.pop('ELVORA_ADMIN_PASSWORD',None)
+    def req(self,path,body=None,cookie='',csrf='',method=None):
+        request=Request(self.base+path,data=json.dumps(body).encode() if body is not None else None,headers={'Content-Type':'application/json','Cookie':cookie,'X-CSRF-Token':csrf},method=method or ('POST' if body is not None else 'GET'))
+        try:r=urlopen(request)
+        except HTTPError as e:r=e
+        with r:
+            raw=r.read()
+            try:value=json.loads(raw)
+            except ValueError:value=raw
+            return r.status,value,r.headers.get('Set-Cookie','').split(';')[0]
+    def action(self,data,admin=False):return self.req('/api/platform/action',data,self.ac if admin else self.ic,self.admin['csrf'] if admin else self.intern['csrf'])
+    def test_grading_retakes_completion_and_privacy(self):
+        status,cat,_=self.req('/api/course/catalog',cookie=self.ic);self.assertEqual(status,200)
+        self.assertNotIn('correct',cat['courses']['python-core']['modules'][0]['quizzes'][0]);self.assertNotIn('solution',cat['courses']['python-core']['modules'][0]['challenges'][0]);self.assertNotIn('checks',cat)
+        self.assertEqual(self.req('/curriculum/catalog.json')[0],404)
+        qs=json.loads((server.ROOT/'curriculum/catalog.json').read_text(encoding='utf-8'))['courses']['python-core']['modules'][0]['quizzes'];wrong=[(q['correct']+1)%len(q['options']) for q in qs]
+        for n in range(1,4):
+            d={'courseId':'python-core','moduleId':1,'answers':wrong,'requestId':str(uuid.uuid4()),'score':100}
+            status,r,_=self.req('/api/course/quiz',d,self.ic,self.intern['csrf']);self.assertEqual(status,200);self.assertEqual(r['score'],0);self.assertEqual(r['attempts'],n);self.assertEqual('review' in r,n==3)
+            self.assertEqual(self.req('/api/course/quiz',d,self.ic,self.intern['csrf'])[1]['attempts'],n)
+        self.assertEqual(self.req('/api/course/quiz',{**d,'requestId':str(uuid.uuid4())},self.ic,self.intern['csrf'])[0],400)
+        _,request,_=self.action({'action':'create','kind':'retake','title':'Please review','courseId':'python-core','moduleId':'1'})
+        self.assertEqual(self.action({'action':'update','id':request['id'],'status':'approved'})[0],400)
+        self.assertEqual(self.action({'action':'update','id':request['id'],'status':'approved'},True)[0],200)
+        answers=[q['correct'] for q in qs];answers[-2:]=wrong[-2:]
+        _,r,_=self.req('/api/course/quiz',{'courseId':'python-core','moduleId':1,'answers':answers,'requestId':str(uuid.uuid4())},self.ic,self.intern['csrf']);self.assertTrue(r['passed']);self.assertEqual(r['score'],71)
+        _,pr,_=self.req('/api/course/progress',{'courseId':'python-core','progress':{'completedModules':[1],'passedChallenges':['1-0','1-1','1-2'],'notes':{'1':'Private reflection'},'lastModule':1}},self.ic,self.intern['csrf']);self.assertEqual(pr['completedModules'],[])
+        self.assertEqual(self.req('/api/course/complete',{'courseId':'python-core','moduleId':1},self.ic,self.intern['csrf'])[0],400)
+        for i in range(3):
+            _,sub,_=self.action({'action':'create','kind':'submission','title':'Exercise','detail':'my code','courseId':'python-core','moduleId':'1','challengeKey':f'1-{i}'})
+            self.assertEqual(self.action({'action':'update','id':sub['id'],'status':'approved'},True)[0],200)
+        self.assertEqual(self.req('/api/course/complete',{'courseId':'python-core','moduleId':1},self.ic,self.intern['csrf'])[1]['completedModules'],[1])
+        _,people,_=self.req('/api/staff',cookie=self.ac);self.assertNotIn('notes',people[0]['academyCourses']['python-core'])
+    def test_recovery_archive_and_empty_draft(self):
+        value={'code':{'0':''},'answers':[1,None]}
+        self.assertEqual(self.req('/api/course/draft',{'courseId':'python-core','moduleId':1,'value':value},self.ic,self.intern['csrf'])[0],200)
+        self.assertEqual(self.req('/api/course/me',cookie=self.ic)[1]['academyCourses']['python-core']['drafts']['1']['code']['0'],'')
+        _,link,_=self.action({'action':'reset-link','personId':self.pid},True);token=link['resetLink'].split('#')[1]
+        self.assertEqual(self.req('/api/auth/reset',{'token':token,'password':'new-platform-password-123'})[0],200)
+        self.assertEqual(self.req('/api/course/me',cookie=self.ic)[0],401)
+        self.assertEqual(self.req('/api/auth/reset',{'token':token,'password':'new-platform-password-456'})[0],400)
+        self.action({'action':'profile','personId':self.pid,'archived':True},True)
+        self.assertEqual(self.req('/api/auth/login',{'login':'platform@example.com','password':'new-platform-password-123'})[0],403)
+        self.action({'action':'profile','personId':self.pid,'archived':False},True)
+        self.assertEqual(self.req('/api/auth/login',{'login':'platform@example.com','password':'new-platform-password-123'})[0],200)
+    def test_permissions_reviews_uploads_backup(self):
+        _,task,_=self.action({'action':'create','kind':'task','personId':self.pid,'title':'Build a demo'},True)
+        self.assertEqual(self.action({'action':'create','kind':'task','personId':self.pid,'title':'Forge'})[0],400)
+        _,sub,_=self.action({'action':'create','kind':'submission','taskId':task['id'],'title':'Demo','detail':'Evidence'})
+        self.action({'action':'comment','id':sub['id'],'text':'Add tests'},True)
+        self.assertEqual(self.action({'action':'update','id':sub['id'],'status':'approved'},True)[0],200)
+        _,work,_=self.req('/api/platform/workspace',cookie=self.ic);self.assertEqual(next(r for r in work['records'] if r['id']==task['id'])['status'],'completed')
+        _,up,_=self.req('/api/platform/upload',{'name':'evidence.txt','content':base64.b64encode(b'evidence').decode()},self.ic,self.intern['csrf'])
+        self.assertEqual(self.req('/api/platform/download?id='+up['id'],cookie=self.ic)[1],b'evidence');self.assertEqual(self.req('/api/platform/download?id='+up['id'])[0],401)
+        self.assertEqual(self.req('/api/platform/backup',{},self.ic,self.intern['csrf'])[0],400)
+        _,result,_=self.req('/api/platform/backup',{},self.ac,self.admin['csrf']);self.assertTrue((server.DATA_DIR/'backups'/result['name']).is_file())
+        _,mentor,_=self.action({'action':'account','name':'Mentor','login':'mentor@example.com','role':'mentor'},True)
+        _,ms,mc=self.req('/api/auth/login',{'login':'mentor@example.com','password':mentor['initialPassword']})
+        self.assertEqual(self.req('/api/platform/workspace',cookie=mc)[1]['people'],[])
+        self.assertEqual(self.req('/api/platform/action',{'action':'profile','personId':self.pid,'name':'Unauthorized'},mc,ms['csrf'])[0],400)
+    def test_sixty_percent_course_certificate_and_history(self):
+        cat=json.loads((server.ROOT/'curriculum/catalog.json').read_text(encoding='utf-8'))
+        cid='fullstack-web'
+        self.assertEqual(self.action({'action':'certificate','personId':self.pid,'courseId':cid},True)[0],400)
+        for module in cat['courses'][cid]['modules']:
+            mid=module['id'];qs=module['quizzes'];answers=[q['correct'] if i<3 else (q['correct']+1)%len(q['options']) for i,q in enumerate(qs)]
+            status,result,_=self.req('/api/course/quiz',{'courseId':cid,'moduleId':mid,'answers':answers,'requestId':str(uuid.uuid4())},self.ic,self.intern['csrf'])
+            self.assertEqual(status,200,result);self.assertEqual(result['score'],60);self.assertTrue(result['passed']);self.assertEqual(result['questions'][0]['question'],qs[0]['question'])
+            _,sub,_=self.action({'action':'create','kind':'submission','title':'Exercise','detail':'Repository and evidence','courseId':cid,'moduleId':str(mid),'challengeKey':f'{mid}-0'})
+            self.assertEqual(self.action({'action':'update','id':sub['id'],'status':'approved','feedback':'Meets rubric'},True)[0],200)
+            self.req('/api/course/progress',{'courseId':cid,'progress':{'lastModule':mid,'notes':{str(mid):'My reflection'}}},self.ic,self.intern['csrf'])
+            self.assertEqual(self.req('/api/course/complete',{'courseId':cid,'moduleId':mid},self.ic,self.intern['csrf'])[0],200)
+        self.assertEqual(self.action({'action':'certificate','personId':self.pid,'courseId':cid},True)[0],400)
+        _,capstone,_=self.action({'action':'create','kind':'submission','title':'Capstone: workspace','detail':'Demonstration and tests','courseId':cid})
+        self.action({'action':'update','id':capstone['id'],'status':'approved'},True)
+        status,certificate,_=self.action({'action':'certificate','personId':self.pid,'courseId':cid},True);self.assertEqual(status,200,certificate)
+        verified=self.req('/api/verify-certificate?id='+certificate['verification']);self.assertEqual(verified[0],200);self.assertEqual(verified[1]['name'],'Platform Intern')
+        work=self.req('/api/platform/workspace',cookie=self.ic)[1];self.assertEqual(len(work['history']),6)
+    def test_scoped_mentor_expiry_and_recovery_target(self):
+        _,account,_=self.action({'action':'account','name':'Assigned mentor','login':'assigned@example.com','role':'mentor'},True)
+        _,ms,mc=self.req('/api/auth/login',{'login':'assigned@example.com','password':account['initialPassword']})
+        mentor_session=self.req('/api/session',cookie=mc)[1];admin_session=self.req('/api/session',cookie=self.ac)[1]
+        self.action({'action':'profile','personId':self.pid,'mentorId':mentor_session['id']},True)
+        self.assertEqual(len(self.req('/api/platform/workspace',cookie=mc)[1]['people']),1)
+        _,link,_=self.req('/api/platform/action',{'action':'reset-link','personId':self.pid,'userId':admin_session['id']},mc,ms['csrf'])
+        token=link['resetLink'].split('#')[1]
+        self.req('/api/auth/reset',{'token':token,'password':'mentor-reset-for-intern-123'})
+        self.assertEqual(self.req('/api/auth/login',{'login':'admin','password':'temporary-admin-password-123'})[0],200)
+        self.assertEqual(self.req('/api/auth/login',{'login':'platform@example.com','password':'mentor-reset-for-intern-123'})[0],200)
+        self.action({'action':'profile','personId':self.pid,'endDate':'2026-01-02'},True)
+        self.assertEqual(self.req('/api/auth/login',{'login':'platform@example.com','password':'mentor-reset-for-intern-123'})[0],403)
+        self.action({'action':'profile','personId':self.pid,'endDate':'2099-01-01','disabled':True},True)
+        self.assertEqual(self.req('/api/auth/login',{'login':'platform@example.com','password':'mentor-reset-for-intern-123'})[0],403)
+    def test_hr_booking_cms_and_restore(self):
+        first=self.action({'action':'clock'});self.assertEqual(first[0],200);self.assertIn('checkIn',first[1])
+        self.assertIn('checkOut',self.action({'action':'clock'})[1]);self.assertEqual(self.action({'action':'clock'})[0],400)
+        for kind,extra in [('leave',{'startDate':'2026-12-01T09:00','endDate':'2026-12-02T18:00'}),('timesheet',{'date':'2026-11-28','hours':'8'}),('document',{'detail':'Completed onboarding'})]:
+            status,item,_=self.action({'action':'create','kind':kind,'title':'Test '+kind,**extra});self.assertEqual(status,200,item)
+            self.assertEqual(self.action({'action':'update','id':item['id'],'status':'approved'},True)[0],200)
+        self.assertEqual(self.action({'action':'create','kind':'timesheet','title':'Invalid','hours':'25'})[0],400)
+        self.assertEqual(self.req('/api/booking',{'name':'Prospect','email':'prospect@example.com','startDate':'2026-12-01T10:00:00Z','consent':True})[0],200)
+        work=self.req('/api/platform/workspace',cookie=self.ac)[1];booking=next(r for r in work['records'] if r['kind']=='appointment')
+        self.assertEqual(self.action({'action':'update','id':booking['id'],'status':'approved','feedback':'Confirmed'},True)[0],200)
+        with server.db() as c:
+            mail=[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE kind='email-outbox'")]
+            self.assertTrue(any(r['recipient']=='prospect@example.com' and r['title']=='Consultation request: approved' for r in mail))
+        _,course,_=self.req('/api/platform/catalog',cookie=self.ac);course=course['courses']['fullstack-web'];course['prerequisite']='fullstack-web'
+        self.assertEqual(self.action({'action':'catalog-save','course':course},True)[0],400)
+        course['prerequisite']='';course['published']=False
+        self.assertEqual(self.action({'action':'catalog-save','course':course},True)[0],200)
+        self.assertNotIn('fullstack-web',self.req('/api/course/catalog',cookie=self.ic)[1]['courses'])
+        _,snapshot,_=self.req('/api/platform/backup',{},self.ac,self.admin['csrf'])
+        self.action({'action':'profile','personId':self.pid,'name':'Changed after backup'},True)
+        self.assertEqual(self.req('/api/platform/restore',{'name':'../bad'},self.ac,self.admin['csrf'])[0],400)
+        self.assertEqual(self.req('/api/platform/restore',snapshot,self.ac,self.admin['csrf'])[0],200)
+        self.assertEqual(self.req('/api/session',cookie=self.ac)[0],401)
+        _,newadmin,newcookie=self.req('/api/auth/login',{'login':'admin','password':'temporary-admin-password-123'})
+        self.assertEqual(self.req('/api/platform/workspace',cookie=newcookie)[1]['people'][0]['name'],'Platform Intern')
+    def test_import_enrollment_prerequisites_and_publication(self):
+        settings={'domain':'https://example.com','clientCount':'20','services':'Engineering | Custom solutions','faq':'How do we start? | Send a project brief.'}
+        self.assertEqual(self.action({'action':'site-settings','value':settings},True)[0],200)
+        self.assertEqual(self.action({'action':'site-settings','value':{**settings,'clientCount':'-1'}},True)[0],400)
+        self.assertIn(b'https://example.com/sitemap.xml',self.req('/robots.txt')[1])
+        self.assertIn(b'<link rel="canonical" href="https://example.com/">',self.req('/')[1])
+        data='name,email,role,type,startDate,endDate\nImported,imported@example.com,Engineer,intern,2026-01-01,2099-01-01'
+        self.assertEqual(len(self.action({'action':'import','csv':data},True)[1]['preview']),1)
+        self.assertEqual(len(self.req('/api/platform/workspace',cookie=self.ac)[1]['people']),1)
+        imported=self.action({'action':'import','csv':data,'commit':True},True);self.assertEqual(imported[0],200);self.assertEqual(imported[1]['created'],1)
+        self.assertEqual(self.action({'action':'import','csv':data,'commit':True},True)[0],400)
+        self.assertEqual(self.action({'action':'bulk','operation':'assign','ids':[self.pid],'title':'Bulk assignment'},True)[0],200)
+        _,enrollment,_=self.action({'action':'create','kind':'enrollment','personId':self.pid,'courseId':'fullstack-web','title':'Web plan'},True)
+        self.assertEqual(list(self.req('/api/course/catalog',cookie=self.ic)[1]['courses']),['fullstack-web'])
+        self.assertEqual(self.req('/api/course/draft',{'courseId':'python-core','moduleId':1,'value':{}},self.ic,self.intern['csrf'])[0],400)
+        self.action({'action':'delete','id':enrollment['id']},True)
+        self.assertEqual(len(self.req('/api/course/catalog',cookie=self.ic)[1]['courses']),4)
+        _,cat,_=self.req('/api/platform/catalog',cookie=self.ac);web=cat['courses']['fullstack-web'];web['prerequisite']='python-core'
+        self.assertEqual(self.action({'action':'catalog-save','course':web},True)[0],200)
+        self.assertEqual(self.req('/api/course/draft',{'courseId':'fullstack-web','moduleId':1,'value':{}},self.ic,self.intern['csrf'])[0],400)
+        self.assertEqual(self.action({'action':'create','kind':'case-study','title':'Unapproved'} )[0],400)
+        _,story,_=self.action({'action':'create','kind':'case-study','title':'Client-approved demo','detail':'An example for isolated testing only'},True)
+        self.assertEqual(self.req('/api/site')[1]['caseStudies'],[])
+        self.action({'action':'update','id':story['id'],'status':'published'},True)
+        self.assertEqual(self.req('/api/site')[1]['caseStudies'][0]['title'],'Client-approved demo')
+        self.assertEqual(self.action({'action':'update','id':story['id'],'status':'published','url':'javascript:alert(1)'},True)[0],400)

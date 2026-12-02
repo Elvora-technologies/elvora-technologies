@@ -1,0 +1,109 @@
+ELVORA TECHNOLOGIES - IMPLEMENTATION REVIEW
+Updated: 28 November 2026
+
+LOCAL ACCESS
+Public: http://127.0.0.1:8000/
+Management / intern workspace: http://127.0.0.1:8000/workspace.html
+Administrator workforce overview: http://127.0.0.1:8000/portal.html
+Intern academy: http://127.0.0.1:8000/intern-course.html
+Recovery: http://127.0.0.1:8000/reset-password.html
+Offline reader: http://127.0.0.1:8000/offline.html
+Existing accounts work across the workspace and academy.
+
+MANAGEMENT - IMPLEMENTED
+1. Edit personnel profiles, email, mentors, cohorts and dates; disable/re-enable,
+   archive/restore; enforce expiry; revoke disabled/archived sessions.
+2. Recovery requests, administrator queue and single-use 30-minute reset links.
+3. Admin, assigned mentor and cohort-scoped manager accounts and permissions.
+4. Server grading, three attempts, exact 60% pass and audited retake grants.
+5. Per-module scores, remaining attempts, cohort averages and immutable history
+   with course versions and question snapshots.
+6. Private reflections/drafts excluded from management personnel APIs/exports.
+7. Multiple assignments, due dates, blockers, evidence uploads, submissions,
+   comments, reviews and automatic task completion after approval.
+8. Course/lesson/assessment/project editing, version snapshots, publish/draft,
+   assigned courses, prerequisites, deadlines and review rubrics.
+9. CSV and printable reports; deadline/inactivity reminders; in-app notifications
+   and persistent SMTP outbox.
+10. Enquiry search, owner, stages, follow-up, notes, contact history, project
+    conversion and authenticated attachment downloads.
+11. Daily SQLite backups, manual snapshots/downloads, validated restore with
+    safety snapshot/session revocation, audit trail and health endpoint.
+12. CSV validation/preview/import, bulk tasks/archive, pagination, sorting,
+    search, browser-saved filters and exports.
+13. Attendance check-in/out, leave approval, timesheets, stipend records,
+    document collection and printable offer/completion letters.
+14. Certificates require completed modules and approved capstone; public
+    verification IDs and printable certificate documents.
+
+INTERN - IMPLEMENTED
+1. Assigned-work workspace, submissions, feedback, announcements, discussions,
+   office-hours requests, learning plans, goals and notifications.
+2. Four tracks, 26 modules, 146 questions and 42 runnable exercises: 24 Python
+   core, 6 AI, 6 JavaScript web and 6 cloud simulations.
+3. Original foundations, worked examples, tracing prompts, pitfalls, projects
+   and rubrics; topic-wise progression inspired by GeeksforGeeks. No course
+   prose/questions were copied from that site.
+4. Incomplete starters; solutions/checks and assessment keys kept server-side.
+5. Submit all choices together; no correctness feedback while selecting.
+   Explanations unlock after passing or exhausting attempts. Reviewed retakes.
+6. Account/course/module code and quiz draft autosave with local fallback and
+   preservation of deliberately empty code.
+7. Syntax colors, line numbers, Tab indentation, Ctrl+Space common-word
+   completion, runtime errors and Python/JavaScript execution.
+8. Opaque execution iframe, network restrictions and timeout. Mentor approval
+   grants practice credit; client execution results cannot award completion.
+9. Light/dark preference, responsive layouts, progress indicators, transitions,
+   reduced-motion support, native quiz controls and modal keyboard behavior.
+10. Lesson search, module bookmarks, glossary, downloads, opt-in offline text
+    reader and browser speech narration across tracks.
+11. Attempt history, transcript CSV, capstone/portfolio submissions, certificates,
+    recovery/retake requests, office hours, attendance, leave and documents.
+
+PUBLIC WEBSITE - IMPLEMENTED
+- User-supplied 20+ clients claim, custom-solutions messaging and animated polish.
+- Editor for headline, description, client count, six service cards, six FAQ
+  entries, production origin and optional external booking URL.
+- Client-story publishing workflow; no invented client identities or testimonials.
+- Enquiries with optional 2 MB attachment and queued acknowledgements.
+- Consultation requests with consent and staff confirmation/reply queue.
+- Domain-driven canonical/social URLs, sitemap and robots configuration.
+- Keyboard-reachable estimator radios and FAQ expanded-state attributes.
+
+PRODUCTION DEPENDENCIES / LIMITS
+- Real domain/DNS and hosting access. Docker/Caddy HTTPS files are supplied;
+  Compose configuration validated, but no public deployment was made.
+- SMTP credentials/sender are needed for queued mail delivery, not yet tested.
+- Actual permissioned client stories/testimonials/logos need approved content.
+- Off-host backup storage and external uptime alerts need a destination/service.
+- AI/cloud exercises are local simulations and project briefs. They do not
+  provision cloud accounts, GPUs or third-party services.
+- Browser execution is not a hosted judge with enforceable memory quotas.
+- Stipends track amounts/status; they do not transfer payments or run payroll.
+- PDF output uses Print/Save as PDF. Editor completion is basic, not VS Code's
+  full language server, debugger or extension ecosystem.
+- No full assistive-technology audit, production load/penetration test or document
+  malware scanning has been performed. These are not claimed as complete.
+
+VALIDATION
+- 11 automated tests: grading, exact 60%, three attempts, idempotence, retakes,
+  practice/completion, capstone certificates, history/privacy, draft recovery,
+  account lifecycle, role scope, uploads, HR, booking, course publishing,
+  prerequisites, imports, bulk assignment, backups/restore and public content.
+- All 42 private solutions pass representative checks; incomplete starters fail.
+- All 26 modules contain multi-question assessments and weighted project rubrics.
+- JavaScript syntax checked across 13 assets/js files; Python compilation passed.
+- Chromium verified intern/admin navigation, mobile width, draft persistence,
+  Python/JavaScript execution, assignment -> upload -> approval -> feedback,
+  pre-submit feedback hiding, 60% pass, history, module links, offline reload,
+  theme persistence, public editing, booking and mobile modal scrolling.
+- Browser mutation tests use a temporary database; live smoke tests do not
+  consume the test intern's assessment attempts. Screenshots were inspected.
+- This is representative workflow validation, not every possible data/browser
+  combination or a production security/accessibility certification.
+
+MIGRATION
+Pre-upgrade source/database snapshot: data/before-platform-upgrade/.
+Old client-reported progress remains in legacyProgress. Trusted assessments and
+completion start fresh so unverified scores cannot issue certificates. Accounts
+and private notes are preserved. Original findings: FEATURE_AUDIT_ORIGINAL.txt.

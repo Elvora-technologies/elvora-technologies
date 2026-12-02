@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Restricted Access: Explicitly do not index or follow in search results -->
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <title>Workforce &amp; Intern Management // ELVORA TECHNOLOGIES</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="shortcut icon" href="assets/images/favicon.ico">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="assets/css/portal.css?v=scroll-fix-1">
+</head>
+<body>
+
+  <!-- Subtle Ambient Background Canvas -->
+  <div class="portal-bg-canvas" aria-hidden="true"></div>
+
+  <!-- ======================================================================
+       1. Gatekeeper Authentication Screen (Protected Internal Access)
+       ====================================================================== -->
+  <section class="auth-gate-wrapper" id="auth-gate">
+    <div class="auth-gate-card">
+      <div class="auth-logo-row">
+        <img src="assets/images/elvora-logo-white.png" alt="ELVORA Logo" class="auth-logo-img">
+      </div>
+
+      <span class="auth-kicker">RESTRICTED // INTERNAL ACCESS ONLY</span>
+      <h1 class="auth-title">Workforce Suite</h1>
+      <p class="auth-desc">
+        Authorized personnel portal for managing engineering employees, intern cohorts, work allocations, and active sprint deliverables.
+      </p>
+
+      <p><a href="workspace.html">Manager / mentor workspace</a> · <a href="reset-password.html">Recover access</a></p>
+      <form id="auth-form" autocomplete="off">
+        <div class="auth-form-group">
+          <label for="passkey-input" class="auth-form-label">
+            <span>Admin Passkey</span>
+            <span>AES-256 Auth</span>
+          </label>
+          <div class="auth-input-wrapper">
+            <input 
+              type="password" 
+              id="passkey-input" 
+              class="auth-input" 
+              placeholder="Enter internal master key..." 
+              required 
+              autofocus
+            >
+          </div>
+          <div id="auth-error-msg" class="auth-error-msg">Invalid passkey. Access denied.</div>
+        </div>
+
+        <button type="submit" class="btn-auth-submit">
+          <span>Authenticate &amp; Unlock</span>
+          <span>&rarr;</span>
+        </button>
+
+        <div class="auth-demo-hint"><span>Use the administrator password shown on the server's first start.</span></div>
+      </form>
+
+      <a href="index.html" class="auth-return-link">
+        <span>&larr;</span>
+        <span>Return to Public Website</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       2. Protected Internal Management Application
+       ====================================================================== -->
+  <div class="portal-main-app" id="portal-app">
+
+    <!-- Top Sticky Header -->
+    <header class="portal-header">
+      <div class="portal-nav-container">
+        <div class="portal-nav-brand">
+          <a href="index.html" title="View Public Landing Page">
+            <img src="assets/images/elvora-logo-white.png" alt="ELVORA TECHNOLOGIES" class="portal-brand-logo">
+          </a>
+          <span class="portal-brand-badge">INTERNAL WORKFORCE SUITE</span>
+        </div>
+
+        <div class="portal-nav-meta">
+          <span class="portal-clock" id="portal-clock-time">--:--:-- IST</span>
+          <div class="portal-admin-pill">
+            <span class="status-dot-active"></span>
+            <span>Admin Session Active</span>
+          </div>
+          <button class="btn-portal-ghost" id="portal-lock-btn">
+            <span>Lock Session</span>
+          </button>
+          <a href="index.html" class="btn-portal-ghost" target="_blank" rel="noopener">
+            <span>Public Site &nearr;</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="portal-content-wrap">
+
+      <!-- Dashboard Title Row -->
+      <div class="portal-dashboard-header">
+        <div>
+          <span class="portal-heading-kicker">ENGINEERING OPERATIONS // PERSONNEL &amp; SPRINT ALLOCATION</span>
+          <h1 class="portal-dashboard-title">Employee &amp; Intern Management</h1>
+        </div>
+
+        <div class="portal-top-actions">
+          <button class="btn-solid-white-sm" id="btn-open-add-modal">
+            <span>+ Add Personnel</span>
+          </button>
+          <a href="intern-course.html" class="btn-portal-ghost" target="_blank" rel="noopener" title="Open Engineering Academy & Technical Courses">
+            <span>Engineering Academy &nearr;</span>
+          </a>
+          <a href="workspace.html" class="btn-portal-ghost">Management workspace</a>
+          <button class="btn-portal-ghost" id="btn-export-database" title="Download workforce records (not a complete backup)">
+            <span>Export JSON &darr;</span>
+          </button>
+          <button class="btn-portal-ghost" id="btn-view-enquiries"><span>View Enquiries</span></button>
+          <button class="btn-portal-ghost" id="btn-change-admin-password"><span>Change Password</span></button>
+        </div>
+      </div>
+
+      <!-- KPI Executive Metric Grid -->
+      <div class="portal-kpi-grid">
+        <!-- 1. Total Headcount -->
+        <div class="portal-kpi-card kpi-accent-emerald">
+          <div class="kpi-card-header">
+            <span class="kpi-title">Total Headcount</span>
+            <div class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </div>
+          </div>
+          <div class="kpi-stat-value" id="kpi-total-staff">7</div>
+          <div class="kpi-subtext">
+            <span><strong id="kpi-emp-count">3</strong> Full-Time Engineers</span>
+            <span>&bull;</span>
+            <span><strong id="kpi-intern-count">4</strong> Active Interns</span>
+          </div>
+        </div>
+
+        <!-- 2. Active Sprints & Tasks -->
+        <div class="portal-kpi-card kpi-accent-sky">
+          <div class="kpi-card-header">
+            <span class="kpi-title">Active Sprint Work</span>
+            <div class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            </div>
+          </div>
+          <div class="kpi-stat-value" id="kpi-active-tasks">7</div>
+          <div class="kpi-subtext">
+            <span>Allocated across <strong>6 Practices</strong></span>
+          </div>
+        </div>
+
+        <!-- 3. Intern Durations & Ending Soon Flag -->
+        <div class="portal-kpi-card kpi-accent-amber">
+          <div class="kpi-card-header">
+            <span class="kpi-title">Intern Tenure Alerts</span>
+            <div class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </div>
+          </div>
+          <div class="kpi-stat-value" id="kpi-ending-soon">0</div>
+          <div class="kpi-subtext">
+            <span>Internships concluding within <strong>14 days</strong></span>
+          </div>
+        </div>
+
+        <!-- 4. Sprint Completion Velocity -->
+        <div class="portal-kpi-card">
+          <div class="kpi-card-header">
+            <span class="kpi-title">Engineering Velocity</span>
+            <div class="kpi-icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            </div>
+          </div>
+          <div class="kpi-stat-value" id="kpi-avg-progress">68%</div>
+          <div class="kpi-subtext">
+            <span>Average active deliverable progress</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Proactive Intern Duration Alert Banner -->
+      <div class="intern-watch-strip" id="intern-watch-banner" style="display: none;">
+        <div class="intern-watch-left">
+          <span class="intern-watch-tag">TENURE WATCH</span>
+          <span id="intern-watch-text"></span>
+        </div>
+        <div class="intern-watch-right">
+          <button class="action-btn-mini" onclick="document.querySelector('[data-filter=\'intern\']').click()">View Interns</button>
+        </div>
+      </div>
+
+      <!-- Filters & Search Toolbar -->
+      <div class="portal-toolbar">
+        <div class="portal-filter-tabs">
+          <button class="portal-filter-btn active" data-filter="all">
+            <span>All Personnel</span>
+            <span class="filter-badge-count" id="count-filter-all">7</span>
+          </button>
+          <button class="portal-filter-btn" data-filter="employee">
+            <span>Employees</span>
+            <span class="filter-badge-count" id="count-filter-emp">3</span>
+          </button>
+          <button class="portal-filter-btn" data-filter="intern">
+            <span>Interns</span>
+            <span class="filter-badge-count" id="count-filter-intern">4</span>
+          </button>
+          <button class="portal-filter-btn" data-filter="review">
+            <span>In Review</span>
+            <span class="filter-badge-count" id="count-filter-review">1</span>
+          </button>
+        </div>
+
+        <div class="portal-search-wrap">
+          <svg class="portal-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input 
+            type="text" 
+            id="portal-search-input" 
+            class="portal-search-input" 
+            placeholder="Filter by name, discipline, or task..."
+          >
+        </div>
+      </div>
+
+      <!-- Master Workforce & Work Allocation Table -->
+      <div class="portal-table-container">
+        <table class="portal-staff-table">
+          <thead>
+            <tr>
+              <th style="width: 28%;">Personnel &amp; Discipline</th>
+              <th style="width: 20%;">Duration / Tenure</th>
+              <th style="width: 32%;">Active Work Assignment &amp; Progress</th>
+              <th style="width: 10%;">Status</th>
+              <th style="width: 10%; text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody id="portal-table-body">
+            <!-- Dynamic Rows injected via portal.js -->
+          </tbody>
+        </table>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 1: Add New Personnel (Employee or Intern)
+       ====================================================================== -->
+  <div class="portal-modal-overlay" id="modal-add-personnel">
+    <div class="portal-modal-box">
+      <div class="portal-modal-header">
+        <h3 class="portal-modal-title">Add Personnel Record</h3>
+        <button class="modal-close-cross">&times;</button>
+      </div>
+      <form id="form-add-personnel">
+        <div class="portal-modal-body">
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Full Name *</label>
+              <input type="text" id="add-name" class="modal-input" placeholder="e.g. Rahul Sharma" required>
+            </div>
+            <div class="modal-field">
+              <label class="modal-field-label">Email Address *</label>
+              <input type="email" id="add-email" class="modal-input" placeholder="e.g. rahul@elvoratechnologies.com" required>
+            </div>
+          </div>
+
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Personnel Classification *</label>
+              <select id="add-type" class="modal-select">
+                <option value="intern" selected>Engineering Intern</option>
+                <option value="employee">Full-Time Employee</option>
+              </select>
+            </div>
+            <div class="modal-field">
+              <label class="modal-field-label">Core Technical Discipline *</label>
+              <select id="add-discipline" class="modal-select">
+                <option value="AI & Machine Learning">AI &amp; Machine Learning</option>
+                <option value="Web & Software Development">Web &amp; Software Development</option>
+                <option value="SaaS Development">SaaS Development</option>
+                <option value="Business Automation">Business Automation</option>
+                <option value="Cloud & DevOps">Cloud &amp; DevOps</option>
+                <option value="Data Analytics">Data Analytics</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Role Title *</label>
+            <input type="text" id="add-role" class="modal-input" placeholder="e.g. ML Engineering Intern or Full-Stack Developer" required>
+          </div>
+
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Start Date *</label>
+              <input type="date" id="add-start-date" class="modal-input" required>
+            </div>
+            <div class="modal-field" id="intern-end-date-field">
+              <label class="modal-field-label">Internship End Date *</label>
+              <input type="date" id="add-end-date" class="modal-input">
+            </div>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Assigned Lead / Mentor</label>
+            <input type="text" id="add-mentor" class="modal-input" placeholder="e.g. Aarav Mehta (Principal AI Architect)">
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Initial Work Assignment *</label>
+            <input type="text" id="add-initial-task" class="modal-input" placeholder="e.g. Build Private RAG Integration with Fast API" required>
+          </div>
+
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Task Priority</label>
+              <select id="add-priority" class="modal-select">
+                <option value="normal">Normal Priority</option>
+                <option value="high" selected>High Priority</option>
+                <option value="urgent">Urgent / Critical</option>
+              </select>
+            </div>
+            <div class="modal-field">
+              <label class="modal-field-label">Sprint Deadline</label>
+              <input type="date" id="add-deadline" class="modal-input">
+            </div>
+          </div>
+        </div>
+
+        <div class="portal-modal-footer">
+          <button type="button" class="btn-portal-ghost btn-modal-cancel">Cancel</button>
+          <button type="submit" class="btn-solid-white-sm">Create Personnel Record &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2: Assign Work to Staff / Intern
+       ====================================================================== -->
+  <div class="portal-modal-overlay" id="modal-assign-work">
+    <div class="portal-modal-box">
+      <div class="portal-modal-header">
+        <div>
+          <h3 class="portal-modal-title">Assign Work / Sprint Task</h3>
+          <span style="font-size: 0.78rem; color: var(--text-dim);" id="assign-target-name">Target</span>
+        </div>
+        <button class="modal-close-cross">&times;</button>
+      </div>
+      <form id="form-assign-work">
+        <input type="hidden" id="assign-staff-id">
+        <div class="portal-modal-body">
+          <div class="modal-field">
+            <label class="modal-field-label">Task Title / Specification *</label>
+            <input type="text" id="assign-task-title" class="modal-input" placeholder="e.g. Implement Webhook Deduplication Queue" required>
+          </div>
+
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Priority Level *</label>
+              <select id="assign-priority" class="modal-select">
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <div class="modal-field">
+              <label class="modal-field-label">Initial Progress</label>
+              <select id="assign-progress" class="modal-select">
+                <option value="0">0% - Not Started</option>
+                <option value="25">25% - In Discovery</option>
+                <option value="50">50% - Halfway</option>
+                <option value="75">75% - In Staging</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-grid-2">
+            <div class="modal-field">
+              <label class="modal-field-label">Target Completion Date</label>
+              <input type="date" id="assign-deadline" class="modal-input">
+            </div>
+            <div class="modal-field">
+              <label class="modal-field-label">Sprint Status</label>
+              <select id="assign-status" class="modal-select">
+                <option value="on-track">On Track</option>
+                <option value="in-review">In Review</option>
+                <option value="blocked">Blocked</option>
+                <option value="completed">Completed</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Deliverable Notes / Pull Request Link</label>
+            <textarea id="assign-notes" class="modal-textarea" rows="3" placeholder="Provide GitHub PR URL, design spec, or architecture instructions..."></textarea>
+          </div>
+        </div>
+
+        <div class="portal-modal-footer">
+          <button type="button" class="btn-portal-ghost btn-modal-cancel">Cancel</button>
+          <button type="submit" class="btn-solid-white-sm">Assign Deliverable &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 3: Update Progress & Work Log
+       ====================================================================== -->
+  <div class="portal-modal-overlay" id="modal-update-progress">
+    <div class="portal-modal-box">
+      <div class="portal-modal-header">
+        <div>
+          <h3 class="portal-modal-title">Update Task Progress</h3>
+          <span style="font-size: 0.78rem; color: var(--text-dim);" id="update-target-name">Target</span>
+        </div>
+        <button class="modal-close-cross">&times;</button>
+      </div>
+      <form id="form-update-progress">
+        <input type="hidden" id="update-staff-id">
+        <div class="portal-modal-body">
+          <div class="modal-field">
+            <span style="font-size: 0.84rem; font-weight: 600; color: var(--text-white);" id="update-task-label">Task</span>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Current Completion Percentage</label>
+            <div class="slider-container">
+              <input type="range" id="update-progress-slider" class="range-slider" min="0" max="100" step="5">
+              <span class="slider-val-badge" id="slider-val-badge">50%</span>
+            </div>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Status Review</label>
+            <select id="update-status" class="modal-select">
+              <option value="on-track">On Track</option>
+              <option value="in-review">Needs Lead Review</option>
+              <option value="blocked">Blocked / Pending Resources</option>
+              <option value="completed">Completed &amp; Merged</option>
+            </select>
+          </div>
+
+          <div class="modal-field">
+            <label class="modal-field-label">Work Log Remarks / Update Note</label>
+            <textarea id="update-note" class="modal-textarea" rows="3" placeholder="Add sprint progress updates or blocker notes..."></textarea>
+          </div>
+          <div class="modal-field">
+            <span class="modal-field-label">Work History</span>
+            <div id="update-task-history" style="max-height:170px;overflow:auto;font-size:.78rem;color:var(--text-muted);white-space:pre-wrap"></div>
+          </div>
+        </div>
+
+        <div class="portal-modal-footer">
+          <button type="button" class="btn-portal-ghost btn-modal-cancel">Cancel</button>
+          <button type="submit" class="btn-solid-white-sm">Save Progress &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 4: Intern Engineering Academy Technical Scorecard
+       ====================================================================== -->
+  <div class="portal-modal-overlay" id="modal-intern-course-stats">
+    <div class="portal-modal-box">
+      <div class="portal-modal-header">
+        <div>
+          <h3 class="portal-modal-title">Engineering Academy Scorecard</h3>
+          <span style="font-size: 0.78rem; color: var(--text-dim);" id="course-intern-name">Intern Name</span>
+        </div>
+        <button class="modal-close-cross">&times;</button>
+      </div>
+      <div class="portal-modal-body">
+        <!-- Multi-Track Navigation Tabs -->
+        <div class="modal-track-tabs" id="scorecard-track-tabs">
+          <!-- Dynamically populated via portal.js -->
+        </div>
+
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 16px; background: #030406; border: 1px solid var(--border-subtle); border-radius: var(--radius-xs); margin-bottom: 18px;">
+          <div>
+            <span style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase;">Track Progress</span>
+            <div style="font-size: 1.8rem; font-weight: 600; color: var(--text-white);" id="course-stat-pct">0%</div>
+          </div>
+          <div style="text-align: right;">
+            <span style="font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase;">Completed Modules</span>
+            <div style="font-size: 1.8rem; font-weight: 600; color: var(--accent-emerald);" id="course-stat-modules">0 / 8</div>
+          </div>
+        </div>
+
+        <div>
+          <h4 style="font-size: 0.88rem; font-weight: 600; color: var(--text-white); margin-bottom: 10px;" id="course-breakdown-heading">Curriculum Modules Breakdown:</h4>
+          <div id="course-modules-checklist" style="display: flex; flex-direction: column; gap: 8px;">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+      <div class="portal-modal-footer">
+        <button type="button" class="btn-portal-ghost btn-modal-cancel">Close</button>
+        <a href="intern-course.html" id="scorecard-direct-link" class="btn-solid-white-sm" target="_blank" rel="noopener">Open Academy View &nearr;</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="portal-modal-overlay" id="modal-enquiries">
+    <div class="portal-modal-box" role="dialog" aria-modal="true" aria-labelledby="enquiries-title">
+      <div class="portal-modal-header"><h3 class="portal-modal-title" id="enquiries-title">Website Enquiries</h3><button class="modal-close-cross" aria-label="Close enquiries">&times;</button></div>
+      <div class="portal-modal-body" id="enquiries-list" style="max-height:60vh;overflow:auto"></div>
+      <div class="portal-modal-footer"><button type="button" class="btn-portal-ghost btn-modal-cancel">Close</button></div>
+    </div>
+  </div>
+
+  <dialog id="portal-password-dialog" style="background:#090f18;color:#fff;border:1px solid #334155;border-radius:8px;padding:24px;max-width:360px;width:90%">
+    <form id="portal-password-form">
+      <h3>Change administrator password</h3>
+      <label style="display:block;margin:14px 0 6px" for="portal-current-password">Current password</label>
+      <input id="portal-current-password" type="password" autocomplete="current-password" required class="modal-input" style="width:100%">
+      <label style="display:block;margin:14px 0 6px" for="portal-new-password">New password (at least 14 characters)</label>
+      <input id="portal-new-password" type="password" minlength="14" autocomplete="new-password" required class="modal-input" style="width:100%">
+      <div style="display:flex;gap:10px;margin-top:18px"><button type="submit" class="btn-solid-white-sm">Save</button><button type="button" id="portal-password-cancel" class="btn-portal-ghost">Cancel</button></div>
+    </form>
+  </dialog>
+
+  <!-- Portal Logic -->
+  <script src="assets/js/portal.js?v=scroll-fix-1"></script>
+</body>
+</html>

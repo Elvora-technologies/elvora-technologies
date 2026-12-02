@@ -1,0 +1,232 @@
+ELVORA TECHNOLOGIES — FEATURE REVIEW
+Reviewed: 28 November 2026
+
+Scope
+Reviewed the public pages, management and intern HTML/CSS/JavaScript, course
+catalog and guides, execution workers, Python API, database schema, README,
+and existing automated tests. Images/audio were treated as assets, not audited
+for factual accuracy. This is a source and representative workflow review,
+not a penetration test or an exhaustive check of every possible interaction.
+
+Implemented in this update
+- Added the user-supplied claim “20+ clients served” to the hero and a new
+  dedicated section. No client names, logos, or additional metrics invented.
+- Added custom solutions messaging, a three-stage delivery description,
+  and a working contact link.
+- Added staggered hero entrances, section reveals, a client counter,
+  pointer lighting on service cards/pillars, button lift, and scroll progress.
+- New motion respects reduced-motion settings; content remains visible
+  without JavaScript. The existing hero particle effect remains.
+- Fixed the scope estimator's mobile width overflow found during review.
+
+Priority key
+P1: Correctness or an essential workflow gap. Address first.
+P2: Operational functionality for regular use.
+P3: Optional enhancement, depending on the business workflow.
+
+CURRENT FEATURES
+
+Public website
+Service catalogue, project enquiry actions, scope/timeline estimator,
+estimator-to-contact transfer, persisted enquiry submission, FAQ accordion,
+legal pages/dialogs, responsive navigation, contact links, hero effects,
+and new client/custom solutions messaging.
+
+Management
+Admin login/logout and password change; create intern/employee; generated
+intern credentials; search and type filters; workforce KPIs and end-date
+watch; one active work assignment per person; progress/status/notes updates;
+task history; academy completion overview; JSON staff export; view/delete
+enquiries. Server uses hashed passwords, session cookies and CSRF checks.
+
+Intern
+ID/email login, password change, four tracks (26 modules), module navigation,
+saved course progress/resume position, lesson guides, reflection notes,
+Python audio and visual activities, 24 Python coding exercises, run/verify,
+syntax colors, quizzes submitted as a full set, 60% pass threshold,
+three attempts per module, and light/dark browser preference.
+
+MANAGEMENT — MISSING OR INCOMPLETE
+
+P1  Editable personnel profiles and controlled account lifecycle
+    PATCH /api/staff supports task actions only. Add profile/email/mentor/date
+    editing, enable/disable, password reset/invitation, and expired-intern
+    access policy. End dates currently affect displays, not authentication.
+    Evidence: server.py do_PATCH, do_POST login; portal.js action buttons.
+
+P1  Real archive and restore
+    The removal control is described as “Archive / Remove” but DELETE removes
+    staff and user records. Add soft deletion, archive view and restore.
+    Evidence: portal.js deleteMember; server.py do_DELETE.
+
+P1  Assessment reporting and authorized retakes
+    Management scorecards show completion only, not the current quizAttempts
+    scores, attempt counts, failed/locked assessments or submitted answers.
+    Add detailed results and an audited mentor/admin retake grant.
+    Evidence: portal.js openCourseStats; course.js renderQuiz.
+
+P1  Trusted assessment and completion records
+    The API accepts a client-supplied quiz score and completedModules list.
+    Attempt merging protects against ordinary resets but does not independently
+    grade answers or enforce all completion prerequisites. Grade on the server,
+    keep answer keys there, and validate completion there before using reports
+    for evaluation or certificates.
+    Evidence: server.py POST /api/course/progress; course.js quiz submit.
+
+P1  Accurate handling of private reflections
+    The intern UI calls notes private, but GET /api/staff returns full payloads
+    including notes, and the staff export includes them. Define the intended
+    visibility, filter API responses or correct the wording accordingly.
+    Evidence: course.js renderReflection; server.py GET /api/staff;
+    portal.js exportDatabase.
+
+P2  Mentor/team roles and permissions
+    Only admin and intern roles exist. Add mentor/manager access, assigned
+    cohorts, scoped reports and a UI for managing administrative accounts.
+    Evidence: server.py users schema, require(), init_db().
+
+P2  Multiple assignments and review workflow
+    One task is active per member; history is a sequence of snapshots.
+    Add project/task IDs, multiple tasks, submissions, attachments, review
+    comments, approvals, and activity timestamps with the actor recorded.
+    Evidence: portal.js assignment/progress handlers; server.py do_PATCH.
+
+P2  Course and assessment administration
+    Course content and answer keys are JavaScript constants. Add content editing,
+    question banks/versioning, course assignment, prerequisites, deadlines,
+    publishing controls, and mentor rubrics.
+    Evidence: course.js ALL_COURSES; course-guides.js; portal.js TRACK_CATALOG.
+
+P2  Reporting and notifications
+    Add cohort comparisons, per-module scores, overdue work, inactivity,
+    remaining attempts, attendance if needed, and CSV/PDF exports. Add task,
+    deadline and review notifications. Current SMTP is only for enquiries.
+    Evidence: portal.js renderKPIs/openCourseStats; server.py notify_enquiry.
+
+P2  Enquiry pipeline
+    Enquiries can be read or deleted only. Add assigned owner, status,
+    follow-up date, notes, search, reply tracking and conversion to a project.
+    Evidence: portal.js btn-view-enquiries handler; server enquiry routes.
+
+P2  Complete backup/restore and audit trail
+    The JSON export covers staff, not users/sessions/enquiries or a restore
+    procedure. Add scheduled SQLite backups, restore validation, and actor/time
+    logging for profile changes, task changes, retakes and deletions.
+    Evidence: portal.js exportDatabase; server.py schema; README.
+
+P3  Bulk operations and scale
+    Add CSV import with validation/preview, bulk assignment, pagination,
+    sorting, saved filters and bulk archive. Current staff listing loads all rows.
+
+P3  HR workflows if management includes HR
+    Attendance, leave approval, timesheets, stipend/payroll records,
+    offer/completion letters and document collection do not exist.
+
+INTERN — MISSING OR INCOMPLETE
+
+P1  Genuine coding assessments
+    All 24 Python starter snippets already pass their representative checks;
+    the existing test suite explicitly verifies this. Separate worked examples
+    from incomplete exercise starters and use independent checks/rubrics.
+    Evidence: tests/test_course_checks.py; course.js starterCode/PRACTICE_ASSERTIONS.
+
+P1  Broader quizzes for three tracks
+    Python has seven MCQs per module. AI/RAG, full-stack and cloud each have
+    only one MCQ per module (six each). With one question, 60% means 100% in
+    practice. Add multi-question assessments matched to each lesson objective.
+    Evidence: ALL_COURSES catalogue inspection.
+
+P1  Durable code and quiz drafts
+    Coding drafts and pending quiz selections live in JavaScript memory;
+    a reload clears them. Add account/module-scoped autosave, save status and
+    recovery. A deliberately emptied coding draft also falls back to starter
+    code because the current cache lookup uses ||.
+    Evidence: course.js challengeCodeCache, quizDrafts, renderChallenges.
+
+P1  Account recovery and retake request
+    Password change requires the current password. There is no forgotten
+    password flow or request to a mentor when all three attempts are exhausted.
+    Add secure recovery and a reviewable retake request flow.
+
+P1  Execution isolation before treating practice as a secure assessment
+    Workers protect UI responsiveness, but run under the application origin;
+    learner code is not isolated from authenticated application networking.
+    Move execution to an appropriately restricted origin/service and enforce
+    network/time/resource limits. Client-side code and answer keys are visible.
+    Evidence: python-worker.mjs, javascript-worker.js, course.js executeSnippet.
+
+P2  Assigned work dashboard and submissions
+    Admin assignments are stored, but the intern academy has no assigned-work
+    view, submission form, deliverable upload, blocker reporting or review
+    feedback. Connect those workflows to actual task records.
+
+P2  Practical AI, web and cloud projects
+    These three tracks use decision activities, not executable project labs.
+    Add API/RAG exercises, real web projects and cloud/IaC practice with clear
+    deliverables and review. The JavaScript worker is present but the current
+    web modules define no coding challenges.
+    Evidence: renderChallenges, LESSON_GUIDES, ALL_COURSES catalogue inspection.
+
+P2  Mentor interaction
+    Add questions/discussions, feedback threads, office-hours booking,
+    announcements, and help requests tied to the current lesson/task.
+
+P2  Learning plan and progress dashboard
+    Add course due dates, daily/weekly goals, upcoming assignments, attempt
+    history, weak topics, reminders and a visible completion summary.
+
+P2  Completion artifacts
+    Add a reviewed capstone, completion approval, downloadable certificate
+    with verification ID and a learner portfolio/transcript.
+
+P2  Accessible assessment/learning polish
+    Add keyboard and screen-reader verification across quiz choices, modal
+    focus management and progress announcements. The editor is a colored
+    textarea, without line numbers, autocomplete or diagnostics. These are
+    improvements beyond its current syntax coloring and Tab insertion.
+
+P3  Content discovery and offline support
+    Add lesson search, bookmarks, glossary, downloadable resources and
+    optional offline lessons. Python execution currently needs the CDN runtime;
+    audio narration is currently limited to Python.
+
+PUBLIC WEBSITE — REMAINING OPPORTUNITIES
+
+- Real client case studies/testimonials and permissioned logos to support
+  the client-count claim with examples; no such proof collection exists.
+- A content editor for services, FAQ, client count and case studies.
+- Enquiry acknowledgement email, appointment booking and attachment upload.
+- Deployment SEO configuration: canonical URLs, absolute social preview URL,
+  sitemap and robots.txt. These need the intended production domain.
+- Accessibility follow-up: hidden radio inputs in the estimator are not keyboard
+  reachable; FAQ state is controlled visually without aria-expanded updates.
+- Operational hosting: production deployment configuration, monitoring,
+  automated backups, secret management and recovery procedures. Current
+  README describes a local server and manual deployment/backup steps.
+
+SUGGESTED IMPLEMENTATION ORDER
+1. Server grading and completion checks; genuine exercise starters; broader
+   quizzes; secure execution boundary.
+2. Recovery, account disable/expiry, editable profiles, safe archive, retakes,
+   clear reflection privacy, durable drafts.
+3. Task submissions, mentor reviews, scorecards, cohort reports and reminders.
+4. Course editor, practical projects, certificates, backup/restore and CRM.
+5. Optional HR, collaboration and engagement additions.
+
+VALIDATION
+- Existing three Python unittest tests passed, including isolated database/API
+  flows and catalogue/practice checks. Tests do not prove secure grading.
+- JavaScript syntax checks passed for main, portal, course and new polish code.
+- Local Chromium checks passed at 390, 768 and 1440px widths: no document
+  overflow, requested copy, custom-solution CTA, normal fragment targets,
+  reduced-motion behavior and no public-page JavaScript errors.
+- Live test intern login and own-profile read succeeded; admin staff endpoint
+  correctly rejected that intern with 403. No live attempt was consumed.
+- Connected browser preview was unavailable; local Chromium was used.
+- Email delivery, public hosting, every lesson interaction, production load,
+  full screen-reader coverage and all admin UI mutations were not tested here.
+
+Local URLs
+Public: http://127.0.0.1:8000/
+Management: http://127.0.0.1:8000/portal.html
+Intern: http://127.0.0.1:8000/intern-course.html

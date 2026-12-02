@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: ${ELVORA_ENV_FILE:-.env}
+    volumes:
+      - app-data:/app/data
+    expose:
+      - "8000"
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      ELVORA_DOMAIN: ${ELVORA_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+volumes:
+  app-data:
+  caddy-data:
+  caddy-config:

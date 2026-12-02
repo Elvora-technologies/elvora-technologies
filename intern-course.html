@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <title>Engineering Academy // ELVORA TECHNOLOGIES</title>
+  <script src="assets/js/course-theme.js?v=1"></script>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="shortcut icon" href="assets/images/favicon.ico">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="assets/css/course.css?v=quiz-1">
+  <link rel="stylesheet" href="assets/css/course-theme.css?v=1">
+</head>
+<body>
+
+  <!-- Ambient Grid Canvas -->
+  <div class="course-bg-canvas" aria-hidden="true"></div>
+
+  <!-- ======================================================================
+       1. Intern Authentication Gate (Protected Intern Login)
+       ====================================================================== -->
+  <section class="intern-auth-wrapper" id="intern-auth-gate">
+    <div class="intern-auth-card">
+      <div class="intern-auth-header">
+        <img src="assets/images/elvora-logo-white.png" alt="ELVORA Logo" class="intern-auth-logo">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">Light mode</button>
+      </div>
+
+      <span class="intern-auth-kicker">ENGINEERING ACADEMY // RESTRICTED ACCESS</span>
+      <h1 class="intern-auth-title">Technical Training Academy</h1>
+      <p class="intern-auth-desc">
+        Self-paced technical training curriculum for engineering interns across Python, Generative AI &amp; RAG, Full-Stack Web, and Cloud DevOps. Interactive theory, live bytecode sandboxes, practical exercises, and automatic progress reporting.
+      </p>
+
+      <form id="form-intern-login" autocomplete="off">
+        <div style="margin-bottom: 20px;">
+          <label for="intern-id-input" style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">
+            <span>Work email or intern ID</span>
+            <span>Intern account</span>
+          </label>
+          <input 
+            type="text" 
+            id="intern-id-input" 
+            class="code-textarea" 
+            style="min-height: auto; padding: 12px 14px; background: #030406; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); font-size: 0.95rem;" 
+            placeholder="name@elvoratechnologies.com or INT-..." 
+            required 
+            autofocus
+          >
+          <div id="intern-auth-error" style="display: none; color: var(--accent-rose); font-family: var(--font-mono); font-size: 0.8rem; margin-top: 8px;">
+            Sign in failed. Check your email and password.
+          </div>
+        </div>
+
+        <label for="intern-password-input" style="display:block;margin:12px 0 6px">Password</label>
+        <input type="password" id="intern-password-input" class="code-textarea" autocomplete="current-password" required style="width:100%;min-height:auto;padding:12px 14px;background:#030406;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);margin-bottom:14px">
+        <button type="submit" class="btn-complete-module" style="width: 100%; justify-content: center;">
+          <span>Access Engineering Academy</span>
+          <span>&rarr;</span>
+        </button>
+
+      </form>
+      <p style="margin-top:16px"><a href="reset-password.html" style="color:var(--accent-sky)">Forgot your password?</a></p>
+
+      <div style="margin-top: 24px; text-align: center;">
+        <a href="index.html" style="font-size: 0.82rem; color: var(--text-dim); text-decoration: none;">&larr; Back to Public Website</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       2. Protected Intern Course Application
+       ====================================================================== -->
+  <div class="course-main-wrapper" id="intern-course-app">
+
+    <!-- Top Navigation Bar -->
+    <header class="course-navbar">
+      <div class="course-nav-container">
+        <div class="course-brand-block">
+          <a href="index.html">
+            <img src="assets/images/elvora-logo-white.png" alt="ELVORA Logo" class="course-brand-logo">
+          </a>
+          <span class="course-curriculum-badge">ENGINEERING ACADEMY</span>
+          <div class="track-switcher-wrap">
+            <label for="course-track-select" class="sr-only" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;">Select Technical Track</label>
+            <select id="course-track-select" class="track-select-box">
+              <option value="python-core">01 // Core Python Engineering &amp; Architecture</option>
+              <option value="ai-rag-systems">02 // Production AI &amp; Vector RAG Systems</option>
+              <option value="fullstack-web">03 // Modern Full-Stack Web &amp; Next.js</option>
+              <option value="cloud-devops">04 // Multi-Cloud Infrastructure &amp; Docker</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Global Progress Meter -->
+        <div class="course-nav-progress">
+          <span class="nav-progress-label" id="course-global-label">0 of 8 Modules</span>
+          <div class="nav-progress-bar-bg" id="course-progress-meter" role="progressbar" aria-label="Course completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="nav-progress-bar-fill" id="course-global-bar" style="width: 0%;"></div>
+          </div>
+          <span class="nav-progress-pct" id="course-global-pct">0%</span>
+        </div>
+
+        <!-- Intern Identity & Logout -->
+        <div class="course-user-profile">
+          <a href="workspace.html" class="btn-code-verify">My workspace</a>
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">Light mode</button>
+          <div class="intern-profile-badge">
+            <span id="intern-profile-name">Intern Name</span>
+            <span class="intern-id-tag" id="intern-profile-id">INT-XXXX</span>
+          </div>
+          <button class="btn-code-reset" id="btn-intern-logout" style="padding: 5px 12px;">Sign Out</button>
+          <button class="btn-code-reset" id="btn-intern-change-password" style="padding: 5px 12px;">Change Password</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Grid: Sidebar + Lesson Viewer -->
+    <div class="course-body-grid">
+
+      <!-- Left Sidebar: Curriculum Directory -->
+      <aside class="course-sidebar">
+        <div class="sidebar-header-box">
+          <span class="sidebar-kicker">CURRICULUM MODULES</span>
+          <h2 class="sidebar-title" id="sidebar-curriculum-title">Curriculum Modules</h2>
+          <button type="button" id="toggle-curriculum" class="toggle-curriculum" aria-controls="sidebar-modules-list" aria-expanded="false">Show modules ▾</button>
+        </div>
+        <nav class="modules-list" id="sidebar-modules-list" aria-label="Curriculum Navigation">
+          <!-- Dynamically populated via course.js -->
+        </nav>
+      </aside>
+
+      <!-- Right Column: Interactive Lesson Viewer -->
+      <main class="lesson-content-area">
+
+        <!-- Lesson Meta Header -->
+        <div class="lesson-top-meta">
+          <span class="lesson-tag" id="lesson-tag">Foundations</span>
+          <span class="lesson-duration" id="lesson-duration">35 mins</span>
+        </div>
+
+        <h1 class="lesson-main-title" id="lesson-main-title">Module Title</h1>
+        <p class="lesson-intro-lead" id="lesson-intro-lead">Module lead introduction explaining the engineering rationale.</p>
+
+        <section class="lesson-guide" id="lesson-guide" aria-labelledby="lesson-guide-heading">
+          <div class="lesson-guide-header">
+            <div><span class="lesson-guide-eyebrow">YOUR MISSION</span><h2 id="lesson-guide-heading">What you will learn</h2></div>
+            <span class="lesson-guide-progress" id="lesson-guide-progress">0 steps complete</span>
+          </div>
+          <ul id="lesson-goals-list" class="lesson-goals-list"></ul>
+          <div class="lesson-insight-grid">
+            <div class="lesson-insight"><span>WHERE YOU'LL USE IT</span><p id="lesson-application"></p></div>
+            <div class="lesson-insight"><span>WATCH OUT FOR</span><p id="lesson-pitfall"></p></div>
+          </div>
+        </section>
+
+        <nav class="lesson-path" aria-label="Lesson steps">
+          <a href="#lesson-theory-body" data-lesson-step="learn"><span>01</span> Learn</a>
+          <a href="#practice-section" data-lesson-step="practice"><span>02</span> Practice</a>
+          <a href="#assessment-section" data-lesson-step="check"><span>03</span> Check</a>
+          <a href="#reflection-section" data-lesson-step="reflect"><span>04</span> Reflect</a>
+        </nav>
+
+        <!-- Sticky Sub-Module Quick-Navigator Bar -->
+        <nav class="submodule-nav-bar" id="submodule-nav-bar" aria-label="Sub-Modules Navigation">
+          <!-- Dynamically populated via course.js -->
+        </nav>
+
+        <!-- Mentor Audio Briefing Player (Pre-Recorded Voice Narration via Sarvam AI) -->
+        <section class="audio-mentor-card" id="mentor-audio-card" aria-label="Audio Mentor Briefing">
+          <div class="audio-mentor-header">
+            <div class="audio-speaker-meta">
+              <div class="audio-avatar-ring">
+                <span class="audio-avatar-initials" id="audio-avatar-initials">AM</span>
+                <span class="audio-live-dot" title="Voice Channel Active"></span>
+              </div>
+              <div>
+                <div class="audio-speaker-name" id="audio-speaker-name">Aarav Mehta // Principal AI &amp; Systems Architect</div>
+                <div class="audio-track-title" id="audio-track-title">Module 1 // Lead Architect Technical Briefing</div>
+              </div>
+            </div>
+            <div class="audio-tag-chip">PRE-RECORDED VOICE BRIEFING</div>
+          </div>
+
+          <!-- Custom Waveform & Controls -->
+          <div class="audio-player-controls">
+            <button type="button" class="audio-play-btn" id="btn-audio-play" aria-label="Play Narration">
+              <svg id="audio-play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            </button>
+
+            <div class="audio-scrubber-wrap">
+              <div class="audio-scrubber-track" id="audio-scrubber-track">
+                <div class="audio-scrubber-fill" id="audio-scrubber-fill" style="width: 0%;"></div>
+              </div>
+              <div class="audio-timestamps">
+                <span id="audio-current-time">00:00</span>
+                <span id="audio-total-duration">00:32</span>
+              </div>
+            </div>
+
+            <!-- Frequency Bars Spectrum -->
+            <div class="audio-waveform-bars" id="audio-waveform-bars" aria-hidden="true">
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+              <span class="audio-wave-bar"></span>
+            </div>
+
+            <button type="button" class="audio-speed-btn" id="btn-audio-speed" title="Adjust Playback Speed">1.0x</button>
+            <button type="button" class="audio-transcript-toggle" id="btn-transcript-toggle" title="Toggle Text Transcript">Transcript</button>
+          </div>
+
+          <!-- Collapsible Transcript -->
+          <div class="audio-transcript-box" id="audio-transcript-box" style="display: none;">
+            <div class="audio-transcript-header">MENTOR VOICE TRANSCRIPT</div>
+            <p class="audio-transcript-text" id="audio-transcript-text">
+              "Welcome to Elvora Technologies Engineering Academy. I am Aarav Mehta, Principal Systems and AI Architect. In Module 1, we deconstruct Python from the CPU and memory level up..."
+            </p>
+          </div>
+
+          <!-- Hidden HTML5 Audio Element for Local Pre-Recorded Audio File -->
+          <audio id="mentor-audio-element" preload="metadata" src="assets/audio/mod1_mentor_brief.wav"></audio>
+        </section>
+
+        <!-- Dynamic Theory Section -->
+        <div id="lesson-theory-body">
+          <!-- Theory HTML populated via course.js -->
+        </div>
+
+        <!-- Practice: Python code challenges or an applied decision exercise -->
+        <section class="challenges-section-wrap" id="practice-section" aria-labelledby="challenges-heading">
+          <div class="code-section-header">
+            <div>
+              <span class="challenge-section-kicker" id="practice-kicker">PRACTICAL PROGRAMMING</span>
+              <h3 class="code-section-title" id="challenges-heading">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                 <span id="practice-title">Hands-On Programming Challenges</span>
+              </h3>
+            </div>
+            <div class="challenges-badge-group">
+              <span class="challenges-status-pill" id="challenge-status-pill">Challenge 1 of 3</span>
+            </div>
+          </div>
+
+          <!-- Challenge Selector Tabs -->
+          <div class="challenge-switcher-bar" id="challenge-switcher-bar">
+            <div class="challenge-tabs-list" id="challenge-tabs-list">
+              <!-- Dynamically populated: Challenge 1, Challenge 2, Challenge 3 -->
+            </div>
+          </div>
+
+          <!-- Active Challenge Specification Card -->
+          <div class="challenge-spec-card" id="challenge-spec-card">
+            <div class="challenge-spec-header">
+              <div class="challenge-spec-meta">
+                <span class="challenge-spec-tag" id="challenge-spec-tag">Challenge 01</span>
+                <h4 class="challenge-spec-name" id="challenge-spec-name">Interactive Calculator</h4>
+              </div>
+              <span class="challenge-spec-diff" id="challenge-spec-diff">Beginner</span>
+            </div>
+            <p class="challenge-spec-prompt" id="challenge-spec-prompt">
+              Problem prompt loading...
+            </p>
+            <div class="challenge-spec-details" id="challenge-spec-details">
+              <!-- Expected I/O criteria -->
+            </div>
+          </div>
+
+          <!-- Interactive Code Editor -->
+          <div class="interactive-editor-box" id="code-editor-box">
+            <div class="editor-topbar">
+              <div class="editor-file-tab">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <span id="editor-file-tab-label">challenge_1.py</span>
+              </div>
+              <div class="editor-controls">
+                <button class="btn-code-reset" id="btn-reset-code" title="Reset starter code">Reset Starter</button>
+                <button class="btn-code-run" id="btn-run-code" title="Execute script to see stdout">
+                  <span>&#9658;</span>
+                  <span>Run Code</span>
+                </button>
+                <button class="btn-code-verify" id="btn-verify-challenge" title="Test solution against requirements">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                  <span>Verify Solution</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="code-editor-surface" id="code-editor-surface">
+              <pre class="code-highlight" id="code-highlight" aria-hidden="true"></pre>
+              <textarea id="interactive-code-input" class="code-textarea" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Challenge code editor" placeholder="# Type and run your solution here..."></textarea>
+            </div>
+
+            <!-- Terminal Output Panel -->
+            <div class="editor-output-panel">
+              <div class="output-panel-header">
+                <span id="terminal-title">Terminal Output (stdout)</span>
+                <span id="terminal-exit-code">idle</span>
+              </div>
+              <pre class="output-stdout" id="code-output-stdout">Press "Run Code" to view stdout or "Verify Solution" to test your implementation.</pre>
+            </div>
+          </div>
+          <div class="decision-lab" id="decision-lab" hidden>
+            <span class="decision-lab-kicker">APPLY THE IDEA</span>
+            <h4 id="decision-lab-question"></h4>
+            <div class="decision-lab-options" id="decision-lab-options"></div>
+            <p class="decision-lab-feedback" id="decision-lab-feedback" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+
+        <!-- Interactive knowledge check -->
+        <div class="quiz-wrapper" id="assessment-section">
+          <div class="quiz-main-header">
+            <div>
+              <span class="challenge-section-kicker" id="assessment-kicker">KNOWLEDGE CHECK</span>
+              <h3 class="quiz-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <span>Knowledge Check &bull; Concept Verification</span>
+              </h3>
+            </div>
+            <span class="quiz-score-badge" id="quiz-score-badge">Pass mark: 60%</span>
+          </div>
+
+          <div id="lesson-quiz-container">
+            <!-- 7 MCQs dynamically injected via course.js -->
+          </div>
+          <div class="quiz-submit-row">
+            <p id="quiz-attempt-status" role="status" aria-live="polite">Answer every question before submitting.</p>
+            <button type="button" class="btn-code-verify" id="btn-submit-quiz">Submit knowledge check</button>
+          </div>
+        </div>
+
+        <section class="reflection-card" id="reflection-section" aria-labelledby="reflection-heading">
+          <span class="lesson-guide-eyebrow">MAKE IT STICK</span>
+          <h3 id="reflection-heading">One takeaway for your future self</h3>
+          <p id="reflection-prompt"></p>
+          <label for="reflection-note" class="sr-only">Your learning note</label>
+          <textarea id="reflection-note" maxlength="2000" rows="4" placeholder="Explain the idea in your own words, or write down a question for your mentor."></textarea>
+          <div class="reflection-actions"><span id="reflection-status" role="status" aria-live="polite">Your note is private to your intern account.</span><button type="button" id="save-reflection" class="btn-code-verify">Save takeaway</button></div>
+        </section>
+
+        <!-- Module Navigation & Completion Footer -->
+        <footer class="lesson-nav-footer">
+          <button class="btn-code-reset" id="btn-prev-module" style="padding: 10px 18px;">
+            <span>&larr; Previous Module</span>
+          </button>
+
+          <button class="btn-complete-module" id="btn-complete-module">
+            <span>Mark Module as Completed &rarr;</span>
+          </button>
+
+          <button class="btn-code-reset" id="btn-next-module" style="padding: 10px 18px;">
+            <span>Next Module &rarr;</span>
+          </button>
+        </footer>
+
+      </main>
+
+    </div>
+
+  </div>
+
+  <!-- Course Controller -->
+  <dialog id="intern-password-dialog" style="background:#090f18;color:#fff;border:1px solid #334155;border-radius:8px;padding:24px;max-width:360px;width:90%">
+    <form id="intern-password-form">
+      <h3>Change your password</h3>
+      <label style="display:block;margin:14px 0 6px" for="intern-current-password">Current password</label>
+      <input id="intern-current-password" type="password" autocomplete="current-password" required class="code-textarea" style="width:100%;min-height:auto;padding:10px">
+      <label style="display:block;margin:14px 0 6px" for="intern-new-password">New password (at least 14 characters)</label>
+      <input id="intern-new-password" type="password" minlength="14" autocomplete="new-password" required class="code-textarea" style="width:100%;min-height:auto;padding:10px">
+      <div style="display:flex;gap:10px;margin-top:18px"><button type="submit" class="btn-complete-module">Save</button><button type="button" id="intern-password-cancel" class="btn-code-reset">Cancel</button></div>
+    </form>
+  </dialog>
+  <script src="assets/js/course-guides.js?v=engagement-2"></script>
+  <script src="assets/js/course.js?v=quiz-1"></script>
+  <script src="assets/js/course-platform.js?v=1"></script>
+</body>
+</html>

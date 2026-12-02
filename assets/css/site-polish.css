@@ -1,0 +1,46 @@
+/* Silver and emerald motion accents for the public site. */
+.hero-client-proof { display: flex; align-items: center; gap: 12px; margin-top: 28px; color: #b4bdc9; font-size: .875rem; }
+.hero-client-proof strong { color: #fff; font-weight: 600; }
+.proof-mark { display: grid; place-items: center; width: 26px; height: 26px; flex-shrink: 0; border: 1px solid #10b98166; color: #6ee7b7; background: #10b9810d; }
+.client-solutions-section { position: relative; border-top: 1px solid var(--border-subtle); padding: 80px 0; background: radial-gradient(ellipse at 12% 70%, #10b98109, transparent 55%), #06080b; }
+.client-solutions-grid { display: grid; grid-template-columns: 1fr 1.8fr; gap: 80px; align-items: center; }
+.proof-eyebrow { display: block; font: 500 .75rem var(--font-mono); letter-spacing: .12em; color: #93a49e; margin-bottom: 24px; }
+.client-proof-number { display: flex; align-items: baseline; color: #fff; font: 500 clamp(5rem, 9vw, 8.5rem)/1 var(--font-display); letter-spacing: -.065em; }
+.client-proof-number > :first-child { min-width: 1.12em; font-variant-numeric: tabular-nums; }
+.client-proof-number > :last-child { color: #6ee7b7; font-size: .55em; font-weight: 400; margin-left: 8px; }
+.client-proof-label { color: #e2e8f0; font-size: 1.25rem; margin-top: 8px; }
+.proof-line { height: 1px; background: linear-gradient(90deg, #6ee7b7, #ffffff12); margin: 28px 0; transform-origin: left; }
+.client-proof-panel > p:last-child { font-size: .95rem; color: #a6afbd; line-height: 1.8; }
+.custom-solutions-panel { border-left: 1px solid var(--border-subtle); padding-left: 64px; }
+.custom-solutions-panel h2 { font: 500 clamp(2rem, 4vw, 3.5rem)/1.13 var(--font-display); letter-spacing: -.035em; margin-bottom: 24px; }
+.custom-solutions-panel h2 span { color: #a9b8b3; }
+.custom-solutions-panel > p { max-width: 610px; color: #a6afbd; line-height: 1.85; font-size: 1rem; }
+.solution-path { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 28px 0; }
+.solution-path span { position: relative; padding-top: 14px; border-top: 1px solid #10b98166; color: #d5dedb; font-size: .875rem; }
+.custom-solution-link { display: inline-block; padding: 8px 0; color: #fff; border-bottom: 1px solid #6ee7b7; text-decoration: none; font-size: .95rem; transition: color .2s, border-color .2s; }
+.custom-solution-link:hover { color: #6ee7b7; border-color: #fff; }
+.premium-spotlight { position: relative; isolation: isolate; }
+.premium-spotlight::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1; background: radial-gradient(380px circle at var(--spot-x, 50%) var(--spot-y, 50%), #6ee7b714, transparent 75%); opacity: 0; transition: opacity .35s; }
+.premium-spotlight:hover::after { opacity: 1; }
+.premium-scroll-progress { position: fixed; inset: 0 0 auto; z-index: 1001; height: 2px; background: linear-gradient(90deg, #10b981, #d9fff0); transform: scaleX(0); transform-origin: left; pointer-events: none; }
+.estimator-split > * { min-width: 0; overflow-wrap: anywhere; }
+.booking-panel { margin-top:48px;padding-top:32px;border-top:1px solid var(--border-subtle); }
+.booking-panel form { max-width:620px;display:grid;gap:16px;margin-top:24px; }
+.booking-panel label { display:grid;gap:8px;color:var(--text-body); }
+.booking-panel label:has(input[type=checkbox]) { display:block; }
+.rect-radio-control input { display:inline-block;width:16px;height:16px;margin-right:8px;accent-color:#10b981; }
+.rect-radio-control:focus-within { outline:2px solid #6ee7b7;outline-offset:3px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .btn-solid-white, .btn-outline-nav { transition: transform .25s, box-shadow .25s; }
+  .btn-solid-white:hover, .btn-outline-nav:hover { transform: translateY(-3px); box-shadow: 0 8px 30px #ffffff12; }
+}
+@media (max-width: 760px) {
+  .client-solutions-section { padding: 48px 0; }
+  .client-solutions-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .custom-solutions-panel { border-left: 0; border-top: 1px solid var(--border-subtle); padding: 32px 0 0; }
+  .hero-client-proof { align-items: flex-start; font-size: .875rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .premium-scroll-progress { display: none; }
+  .premium-spotlight::after { display: none; }
+}
