@@ -955,6 +955,7 @@ body {
 /* Column 5: Action Controls */
 .table-actions-cell {
   display: flex;
+    flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   justify-content: flex-end;

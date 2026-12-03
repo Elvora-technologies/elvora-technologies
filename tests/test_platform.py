@@ -27,6 +27,29 @@ class PlatformTests(unittest.TestCase):
             except ValueError:value=raw
             return r.status,value,r.headers.get('Set-Cookie','').split(';')[0]
     def action(self,data,admin=False):return self.req('/api/platform/action',data,self.ac if admin else self.ic,self.admin['csrf'] if admin else self.intern['csrf'])
+    def test_personnel_documents_privacy_and_completion(self):
+        data={'action':'personnel-document','personId':self.pid,'documentType':'offer','role':'Engineer','startDate':'2026-01-01','endDate':'2026-02-01','compensation':'Private terms','includeStamp':True}
+        self.assertEqual(self.action(data)[0],400)
+        status,offer,_=self.action(data,True);self.assertEqual(status,200,offer)
+        path='/api/platform/personnel-document?id='+offer['id']
+        self.assertEqual(self.req(path)[0],401)
+        self.assertEqual(self.req(path,cookie=self.ic)[0],400)
+        saved=self.req(path,cookie=self.ac)[1]
+        self.assertEqual(saved['compensation'],'Private terms')
+        self.assertEqual(self.req('/api/verify-certificate?id='+saved['verification'])[0],400)
+        self.assertEqual(self.action({'action':'update','id':offer['id'],'title':'Forged'},True)[0],400)
+        self.assertFalse(any(r['id']==offer['id'] for r in self.req('/api/platform/workspace',cookie=self.ic)[1]['records']))
+        cert={**data,'documentType':'internship'}
+        self.assertEqual(self.action(cert,True)[0],400)
+        self.assertEqual(self.action({**cert,'confirmCompletion':True,'endDate':'2099-01-01'},True)[0],400)
+        status,issued,_=self.action({**cert,'confirmCompletion':True},True);self.assertEqual(status,200,issued)
+        public=self.req('/api/verify-certificate?id='+issued['url'].split('id=')[1])[1]
+        self.assertEqual(public['name'],'Platform Intern')
+        self.assertNotIn('compensation',public);self.assertNotIn('owner',public)
+        self.assertEqual(len(self.req('/api/platform/personnel-documents?personId='+self.pid,cookie=self.ac)[1]),2)
+        self.action({'action':'profile','personId':self.pid,'name':'New name'},True)
+        self.assertEqual(self.req(path,cookie=self.ac)[1]['name'],'Platform Intern')
+
     def test_job_inquiry_validation_and_admin_visibility(self):
         data={'name':'Candidate','email':'candidate@example.com','message':'My project uses Python.',
               'inquiryType':'job','roleInterest':'Software engineering','experience':'Early career',

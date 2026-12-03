@@ -219,7 +219,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/api/"):
             return self.send_json(404, {"error": "Unknown endpoint"})
         resolved = Path(self.translate_path('/index.html' if path == '/' else path)).resolve()
-        allowed_pages = {'index.html','portal.html','intern-course.html','privacy.html','terms.html','workspace.html','reset-password.html','certificate.html','offline.html','sw.js','robots.txt','sitemap.xml'}
+        allowed_pages = {'index.html','portal.html','intern-course.html','privacy.html','terms.html','workspace.html','reset-password.html','certificate.html','personnel-document.html','offline.html','sw.js','robots.txt','sitemap.xml'}
         if not (resolved.parent == ROOT and resolved.name in allowed_pages or resolved.is_relative_to(ROOT / 'assets')):
             return self.send_error(404)
         return super().do_GET()

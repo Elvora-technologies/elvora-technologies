@@ -690,6 +690,8 @@ function renderTable() {
         <!-- Col 5: Actions -->
         <td>
           <div class="table-actions-cell">
+            <button class="action-btn-mini" onclick="openPersonnelDocument('${member.id}','offer')">Offer letter</button>
+            ${isIntern ? `<button class="action-btn-mini" onclick="openPersonnelDocument('${member.id}','internship')">Certificate</button>` : ''}
             <button class="action-btn-mini action-btn-assign" onclick="openAssignModal('${member.id}')" title="Assign new task or modify current work">
               Assign Work
             </button>

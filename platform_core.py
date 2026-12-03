@@ -245,6 +245,7 @@ def visible_records(c,u):
     return [r for r in rows(c) if (u['role']=='admin' or r['owner']==u.get('person_id') or
         (u['role']!='intern' and r['owner'] in ids) or r['owner']==u['id'] or
         (r['kind']=='announcement' and (not r.get('cohort') or r.get('cohort') in {p.get('cohort') for p in scope(c,u)})))
+        and r['kind']!='personnel-document'
         and (u['role']!='intern' or r['kind'] not in ('recovery',))]
 
 def workspace(c,u):
@@ -261,6 +262,29 @@ def workspace(c,u):
 
 def action(c,u,d):
     name=d.get('action'); pid=clean(d.get('personId'),80); own=u.get('person_id')
+    if name=='personnel-document':
+        require(u['role']=='admin','Only administrators can issue personnel documents')
+        p=staff(c,pid); require(not p.get('archived'),'Restore this person before issuing documents')
+        kind=d.get('documentType'); require(kind in ('offer','internship'),'Choose an offer letter or internship certificate')
+        start=clean(d.get('startDate'),10); end=clean(d.get('endDate'),10)
+        try:
+            first=date.fromisoformat(start)
+            last=date.fromisoformat(end) if end else None
+        except ValueError: raise ValueError('Enter valid dates')
+        require(not last or last>=first,'End date must be after the start date')
+        role=clean(d.get('role'),120); require(role,'Role is required')
+        if kind=='internship':
+            require(p.get('type')=='intern','Completion certificates are for interns')
+            require(last and last<=date.today(),'Completion date must not be in the future')
+            require(d.get('confirmCompletion') is True,'Confirm that the internship was completed')
+        signer=clean(d.get('signer'),120); signer_title=clean(d.get('signerTitle'),120) or 'Authorized signatory'
+        item=create(c,'personnel-document',pid,title='Offer letter' if kind=='offer' else 'Internship completion certificate',
+            documentType=kind,name=p['name'],role=role,personType=p['type'],internId=p.get('internId',''),
+            startDate=start,endDate=end,workMode=clean(d.get('workMode'),80),compensation=clean(d.get('compensation'),200),
+            detail=clean(d.get('detail'),1800),signer=signer,signerTitle=signer_title,
+            includeStamp=d.get('includeStamp') is True,issuedAt=now(),issuer=u['name'],verification=secrets.token_hex(12))
+        audit(c,u,'issue-'+kind,item['id'])
+        return {'id':item['id'],'url':('personnel-document.html?id='+item['id']) if kind=='offer' else ('certificate.html?id='+item['verification'])}
     if name=='clock':
         require(own,'An intern account is required');today=date.today().isoformat()
         item=next((r for r in rows(c,'attendance') if r['owner']==own and r.get('date')==today),None)
@@ -330,6 +354,7 @@ def action(c,u,d):
         return item
     if name in ('update','comment','delete'):
         item=record(c,d.get('id')); manager=can_manage(c,u,item['owner']) or u['role']=='admin'
+        require(item['kind']!='personnel-document','Issued documents cannot be edited')
         announcement_visible=item['kind']=='announcement' and (not item.get('cohort') or item.get('cohort') in {p.get('cohort') for p in scope(c,u)})
         require(manager or item['owner'] in (own,u['id']) or (name=='comment' and announcement_visible))
         if name=='delete':
@@ -452,10 +477,22 @@ def handle(h,method,path):
                 src.backup(dst); dst.execute('DELETE FROM sessions'); dst.execute('INSERT INTO audit VALUES (?,?,?,?,?)',(ident(),u['id'],'restore-backup',name,now())); dst.commit()
             h.send_json(200,{'ok':True,'message':'Restored. Sign in again.'}); return True
         with S.LOCK,S.db() as c:
-            if path=='/api/site':
+            if path=='/api/platform/personnel-documents':
+                require(method=='GET' and u['role']=='admin','Administrator access required')
+                pid=(d.get('personId') or [''])[0]
+                result=[{'title':r['title'],'issuedAt':r['issuedAt'],'url':('personnel-document.html?id='+r['id']) if r['documentType']=='offer' else ('certificate.html?id='+r['verification'])} for r in rows(c,'personnel-document') if r['owner']==pid]
+            elif path=='/api/platform/personnel-document':
+                require(method=='GET' and u['role']=='admin','Administrator access required')
+                item=record(c,(d.get('id') or [''])[0]);require(item['kind']=='personnel-document','Document not found');result=item
+            elif path=='/api/site':
                 result={'settings':setting(c,'site',{}),'caseStudies':[r for r in rows(c,'case-study') if r.get('status')=='published' and not r.get('archived')]}
             elif path=='/api/verify-certificate':
-                token=(d.get('id') or [''])[0]; result=next(({k:r[k] for k in ('title','name','issuedAt','verification','issuer')} for r in rows(c,'certificate') if r['verification']==token),None); require(result,'Certificate not found')
+                token=(d.get('id') or [''])[0]
+                result=next(({k:r[k] for k in ('title','name','issuedAt','verification','issuer')} for r in rows(c,'certificate') if r['verification']==token),None)
+                if result: result['documentType']='course'
+                if not result:
+                    result=next(({k:r.get(k,'') for k in ('documentType','title','name','role','startDate','endDate','signer','signerTitle','includeStamp','issuedAt','verification')} for r in rows(c,'personnel-document') if r.get('documentType')=='internship' and r['verification']==token),None)
+                require(result,'Certificate not found')
             elif path=='/api/auth/recover':
                 require(method=='POST'); require(h.allowed_rate('recovery',5,3600),'Try again later')
                 login=clean(d.get('login'),254).lower(); user=c.execute('SELECT * FROM users WHERE login=?',(login,)).fetchone()
