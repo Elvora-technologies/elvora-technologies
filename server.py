@@ -287,6 +287,16 @@ class Handler(SimpleHTTPRequestHandler):
                            "message": message, "budget": clean(data.get("budget"), 80),
                            "timeline": clean(data.get("timeline"), 80),
                            "services": [clean(x, 80) for x in data.get("services", [])[:12] if isinstance(x, str)]}
+                is_job = data.get('inquiryType') == 'job'
+                if is_job:
+                    role_interest = clean(data.get('roleInterest'), 120)
+                    experience = clean(data.get('experience'), 80)
+                    portfolio = clean(data.get('portfolio'), 500)
+                    if not role_interest or experience not in ('Student / internship', 'Early career', 'Experienced professional'):
+                        return self.send_json(400, {'error':'Choose an area of interest and experience level.'})
+                    if portfolio and (urlparse(portfolio).scheme not in ('http', 'https') or not urlparse(portfolio).hostname):
+                        return self.send_json(400, {'error':'Use a valid https:// portfolio link.'})
+                    payload.update(inquiryType='job', roleInterest=role_interest, experience=experience, portfolio=portfolio)
                 submitted = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                 with db() as connection:
                     enquiry_id=str(uuid.uuid4())
@@ -298,7 +308,10 @@ class Handler(SimpleHTTPRequestHandler):
                         if Path(filename).suffix.lower() not in ('.pdf','.txt','.docx','.png','.jpg'):raise ValueError('Use PDF, text, Word or an image attachment')
                         upload_id=str(uuid.uuid4());connection.execute('INSERT INTO uploads VALUES (?,?,?,?,?)',(upload_id,'enquiry:'+enquiry_id,filename,file,submitted));payload['attachmentId']=upload_id
                     connection.execute("INSERT INTO enquiries VALUES (?,?,?)", (enquiry_id, submitted, json.dumps(payload)))
-                    platform_core.queue_mail(connection,email,'We received your project enquiry','Thank you, '+name+'. Your project enquiry has been received by Elvora Technologies. Our team will review your requirements and follow up.')
+                    if is_job:
+                        platform_core.queue_mail(connection,email,'We received your job inquiry','Thank you, '+name+'. Your job inquiry has been received by Elvora Technologies. We will contact you if there is a suitable opportunity.')
+                    else:
+                        platform_core.queue_mail(connection,email,'We received your project enquiry','Thank you, '+name+'. Your project enquiry has been received by Elvora Technologies. Our team will review your requirements and follow up.')
                 notify_enquiry(payload)
                 return self.send_json(201, {"ok": True})
             if path == "/api/staff":
@@ -439,7 +452,7 @@ def notify_enquiry(payload):
         message = EmailMessage()
         message["From"] = os.environ.get("ELVORA_SMTP_FROM", recipient)
         message["To"] = recipient
-        message["Subject"] = "New Elvora website enquiry"
+        message["Subject"] = "New Elvora job inquiry" if payload.get('inquiryType') == 'job' else "New Elvora website enquiry"
         message.set_content(json.dumps(payload, indent=2))
         with smtplib.SMTP(host, int(os.environ.get("ELVORA_SMTP_PORT", "587")), timeout=10) as smtp:
             smtp.starttls()

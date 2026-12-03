@@ -27,6 +27,25 @@ class PlatformTests(unittest.TestCase):
             except ValueError:value=raw
             return r.status,value,r.headers.get('Set-Cookie','').split(';')[0]
     def action(self,data,admin=False):return self.req('/api/platform/action',data,self.ac if admin else self.ic,self.admin['csrf'] if admin else self.intern['csrf'])
+    def test_job_inquiry_validation_and_admin_visibility(self):
+        data={'name':'Candidate','email':'candidate@example.com','message':'My project uses Python.',
+              'inquiryType':'job','roleInterest':'Software engineering','experience':'Early career',
+              'portfolio':'https://github.com/example','consent':True}
+        self.assertEqual(self.req('/api/enquiries',{**data,'consent':False})[0],400)
+        self.assertEqual(self.req('/api/enquiries',{**data,'portfolio':'javascript:alert(1)'})[0],400)
+        self.assertEqual(self.req('/api/enquiries',{**data,'experience':''})[0],400)
+        self.assertEqual(self.req('/api/enquiries',data)[0],201)
+        self.assertEqual(self.req('/api/enquiries')[0],401)
+        work=self.req('/api/platform/workspace',cookie=self.ac)[1]
+        inquiry=next(e for e in work['enquiries'] if e['email']=='candidate@example.com')
+        self.assertEqual(inquiry['inquiryType'],'job')
+        self.assertEqual(inquiry['roleInterest'],'Software engineering')
+        self.assertEqual(inquiry['portfolio'],data['portfolio'])
+        self.assertFalse(any(r['kind']=='appointment' for r in work['records']))
+        with server.db() as c:
+            mails=[json.loads(r[0]) for r in c.execute("SELECT payload FROM records WHERE kind='email-outbox'")]
+        self.assertTrue(any(m['title']=='We received your job inquiry' for m in mails))
+
     def test_grading_retakes_completion_and_privacy(self):
         status,cat,_=self.req('/api/course/catalog',cookie=self.ic);self.assertEqual(status,200)
         self.assertNotIn('correct',cat['courses']['python-core']['modules'][0]['quizzes'][0]);self.assertNotIn('solution',cat['courses']['python-core']['modules'][0]['challenges'][0]);self.assertNotIn('checks',cat)
