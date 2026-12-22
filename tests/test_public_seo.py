@@ -122,6 +122,25 @@ class SeoHttpTests(unittest.TestCase):
             self.assertEqual(head_headers['Content-Length'], headers['Content-Length'])
         self.assertTrue(set(public_seo.PAGES).issubset(link_origins))
 
+    def test_brand_titles_and_project_guidance(self):
+        titles = set()
+        for path in public_seo.PAGES:
+            html = self.get(path)[2].decode()
+            pars = PageParser(html)
+            self.assertGreaterEqual(len(pars.title), 30, path)
+            self.assertLessEqual(len(pars.title), 60, path)
+            self.assertEqual(pars.title.count(public_seo.NAME), 1, path)
+            self.assertNotIn(pars.title, titles)
+            titles.add(pars.title)
+            self.assertIn('id="planning"', html)
+            org = next(x for x in pars.graphs[0]['@graph'] if x['@type'] == 'Organization')
+            self.assertEqual(org['name'], public_seo.NAME)
+            self.assertEqual(org['url'], public_seo.DEFAULT_ORIGIN + '/')
+            self.assertEqual(org['sameAs'], [public_seo.GITHUB_URL])
+        self.assertIn(public_seo.GITHUB_URL, PageParser(self.get('/about')[2].decode()).links)
+        homepage = self.get('/')[2].decode()
+        self.assertIn('Elvora Technologies builds custom software', homepage)
+
     def test_alias_and_protected_routes(self):
         self.assertEqual(PageParser(self.get('/index.html')[2].decode()).canonicals, [public_seo.DEFAULT_ORIGIN + '/'])
         self.assertEqual(self.get('/services/ai-development/')[0], 200)  # follows permanent redirect
