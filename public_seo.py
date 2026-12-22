@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 DEFAULT_ORIGIN = 'https://elvoratechnologies.software'
 NAME = 'Elvora Technologies'
 LOGO = '/assets/images/elvora-logo-white.png'
+GITHUB_URL = 'https://github.com/Elvora-technologies'
 
 # Original service copy based on the six published practices. Features are scoped
 # per engagement; examples describe use cases, not claimed customer results.
@@ -103,6 +104,75 @@ PAGES = {
     },
 }
 
+# Concise search titles retain the company name without repeating it.
+SEARCH_TITLES = {
+    '/services/ai-development': 'AI & ML Development',
+    '/services/ai-voice-agents': 'AI Voice Agent Development',
+    '/services/web-development': 'Web & Software Development',
+    '/services/saas-development': 'Custom SaaS Development',
+    '/services/business-automation': 'Business Workflow Automation',
+    '/services/whatsapp-automation': 'WhatsApp Business Automation',
+    '/services/cloud-devops': 'Cloud & DevOps Services',
+    '/services/data-analytics': 'Data Analytics & Power BI',
+    '/about': 'About Us: AI & Software Engineering',
+    '/careers': 'Careers & Internship Inquiries',
+}
+
+# Practical guidance for prospective customers and applicants, not invented
+# client case studies or promises of capabilities outside a scoped agreement.
+PLANNING = {
+    '/services/ai-development': (
+        'Planning an AI project',
+        ('Prepare a representative dataset', 'Identify the tasks that need improvement, examples of expected answers and examples that the system must reject or escalate. Before sharing data, remove unnecessary personal information and confirm which sources can be used. A small collection of realistic examples is more useful than an unrelated large dataset.'),
+        ('Define a successful pilot', 'Agree on the evaluation criteria, including correctness, response time, permitted knowledge sources and the cost per completed task. Test against new examples that were not used during development, and decide who reviews uncertain results before expanding the pilot.'),
+    ),
+    '/services/ai-voice-agents': (
+        'Planning a voice agent deployment',
+        ('Map your call flow', 'Prepare a sample greeting, common caller questions, the information the agent may collect, and the conditions that require a human transfer. Note the languages and accents callers typically use, existing phone systems, and the expected number of simultaneous calls. Use consented or synthetic test calls when evaluating a prototype.'),
+        ('Test real conversation conditions', 'Evaluate interruptions, background noise, silence, pronunciation, incorrect caller information and dropped connections. Agree on acceptable response latency and escalation behavior. Integration with calendars or CRM records should be verified independently before the agent is trusted to update them.'),
+    ),
+    '/services/web-development': (
+        'Before starting a web project',
+        ('List the pages, users and workflows', 'Describe who will use the application, what each user should be able to do, and which records or payments need to be handled. Share existing designs and a list of integrations if available. A written inventory helps separate launch essentials from later enhancements.'),
+        ('Agree on delivery and testing', 'Decide which browsers and screen sizes must be supported, how accounts are secured, and where the application will be hosted. Discuss staging access, backup arrangements and acceptance tests. Clarify source code ownership, deployment instructions and ongoing maintenance responsibilities in the project scope.'),
+    ),
+    '/services/saas-development': (
+        'Defining a SaaS product',
+        ('Identify the smallest useful subscription', 'Write down the target customer, the core outcome they expect and the steps they take from signing up to achieving that outcome. Distinguish features that every tenant needs from customer-specific settings. This helps prevent a first release from becoming unnecessarily complex.'),
+        ('Plan for customer data and product operations', 'Identify role permissions, tenant boundaries, account deletion or export requirements, billing events and usage limits. Define how a failed payment or interrupted background job should be handled. Confirm the backup, deployment and support expectations before inviting paying customers.'),
+    ),
+    '/services/business-automation': (
+        'Preparing an automation brief',
+        ('Capture your current process', 'Document one typical transaction from beginning to end: how it starts, who approves it, which systems hold the data and what happens when information is missing. Include approximate volumes and processing times to help estimate whether automation will save meaningful effort.'),
+        ('Decide how exceptions are handled', 'Define what should happen if an API is unavailable, a duplicate request arrives or an approval is delayed. Agree on a manual recovery path, useful event logs and a person responsible for reviewing failed jobs. Validate the workflow with sample records before using live business data.'),
+    ),
+    '/services/whatsapp-automation': (
+        'Preparing a WhatsApp integration',
+        ('Review message types and account setup', 'List customer-initiated enquiries, appointment confirmations and any approved business-initiated notifications that the workflow needs to handle. Prepare permitted message content, your business account details and an opt-in process. Do not provide account passwords or access tokens in a project enquiry.'),
+        ('Plan routing and recovery', 'Decide how messages should connect to your existing helpdesk, CRM or booking workflow, and identify when a person should respond instead of a bot. Test template approvals, delivery failures and duplicate webhook events in the relevant provider environment before relying on automated notifications.'),
+    ),
+    '/services/cloud-devops': (
+        'Preparing your infrastructure project',
+        ('Document the existing environment', 'Identify the application runtime, database, file storage, external dependencies and current deployment method. Describe typical traffic patterns, expected growth and any maintenance windows. Share an architecture diagram or non-sensitive service inventory rather than credentials, private keys or customer data.'),
+        ('Plan a controlled release', 'Agree on environments, health checks, backup and restore procedures, and how a deployment can be rolled back if it fails. Consider the cost and complexity of each managed service before migrating. Access permissions, monitoring and incident responsibilities should be defined for the systems in scope.'),
+    ),
+    '/services/data-analytics': (
+        'Preparing a reporting project',
+        ('Start with decisions and metrics', 'Identify the business decisions a report needs to support and the people who will use it. For each important metric, document its definition, source system, filters and refresh frequency. Provide a small anonymized dataset or sample report so data quality and reporting needs can be assessed.'),
+        ('Validate before sharing a dashboard', 'Compare calculated totals with the source records and investigate missing values, duplicates or unusual changes. Decide who can view detailed records versus aggregated metrics. Report owners should understand the refresh process, calculation definitions and limitations before using the dashboard to make decisions.'),
+    ),
+    '/about': (
+        'Working with Elvora Technologies',
+        ('Start with a clear project brief', 'Tell us what you want the software to accomplish, who will use it, what systems need integration and which constraints matter most. If you are unsure about the technology, describe the problem first. Initial discussions can help identify a focused scope before selecting a specific architecture.'),
+        ('Understand project responsibilities', 'A useful project proposal should clarify deliverables, acceptance criteria, access permissions, hosting needs and who maintains the system after handover. Discuss these topics during scoping rather than relying on assumptions. This website is the official online home of Elvora Technologies; our public GitHub organization is linked below.'),
+    ),
+    '/careers': (
+        'Preparing an internship or career inquiry',
+        ('Share relevant work', 'Include the technologies you have used and a short description of a project you completed, what you contributed and what you learned. A repository or portfolio can demonstrate your skills, but avoid exposing private coursework, credentials or confidential code. Students can include their educational program and availability.'),
+        ('Set expectations for the inquiry', 'Explain the kind of role or internship you are interested in and your preferred timeline. The team may evaluate inquiries according to relevant skills and current needs. An inquiry is not an offer of employment, an internship placement or confirmation of college credit; wait for written confirmation before making commitments.'),
+    ),
+}
+
 PUBLIC_PATHS = ('/', *PAGES, '/privacy.html', '/terms.html')
 PRIVATE_PATHS = ('/api/', '/portal.html', '/workspace.html', '/intern-course.html', '/reset-password.html', '/offline.html', '/certificate.html', '/personnel-document.html')
 
@@ -118,7 +188,9 @@ def normalize_origin(value):
 
 
 def structured_data(path, origin):
-    org = {'@type': 'Organization', '@id': origin + '/#organization', 'name': NAME, 'url': origin + '/', 'logo': origin + LOGO}
+    org = {'@type': 'Organization', '@id': origin + '/#organization', 'name': NAME, 'url': origin + '/', 'logo': origin + LOGO,
+           'description': 'Elvora Technologies develops custom software, AI applications, SaaS platforms, voice agent solutions, cloud infrastructure and business automation.',
+           'sameAs': [GITHUB_URL]}
     website = {'@type': 'WebSite', '@id': origin + '/#website', 'name': NAME, 'url': origin + '/', 'publisher': {'@id': org['@id']}}
     graph = [org, website]
     if path in PAGES:
@@ -127,7 +199,7 @@ def structured_data(path, origin):
         graph.append({'@type': 'BreadcrumbList', '@id': url + '#breadcrumb', 'itemListElement': [
             {'@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': origin + '/'},
             {'@type': 'ListItem', 'position': 2, 'name': page['name'], 'item': url}]})
-        graph.append({'@type': 'AboutPage' if path == '/about' else 'WebPage', '@id': url + '#page', 'url': url, 'name': page['title'], 'description': page['description'], 'isPartOf': {'@id': website['@id']}, 'breadcrumb': {'@id': url + '#breadcrumb'}})
+        graph.append({'@type': 'AboutPage' if path == '/about' else 'WebPage', '@id': url + '#page', 'url': url, 'name': page['title'], 'description': page['description'], 'isPartOf': {'@id': website['@id']}, **({'about': {'@id': org['@id']}} if path == '/about' else {}), 'breadcrumb': {'@id': url + '#breadcrumb'}})
         if path.startswith('/services/'):
             graph.append({'@type': 'Service', '@id': url + '#service', 'name': page['title'], 'serviceType': page['name'], 'description': page['description'], 'url': url, 'provider': {'@id': org['@id']}})
     data = json.dumps({'@context': 'https://schema.org', '@graph': graph}, ensure_ascii=True, separators=(',', ':')).replace('<', '\\u003c').replace('>', '\\u003e').replace('&', '\\u0026')
@@ -159,9 +231,12 @@ def robots(origin):
 
 def render_page(path, origin):
     page = PAGES[path]
-    title = escape(page['title'] + (' | Elvora Technologies' if path != '/about' else ''))
+    title = escape(SEARCH_TITLES[path] + ' | ' + NAME)
     desc = escape(page['description'])
     items = ''.join(f'<article><h3>{escape(h)}</h3><p>{escape(p)}</p></article>' for h, p in page['items'])
+    planning_heading, *planning_items = PLANNING[path]
+    planning = ''.join(f'<article><h3>{escape(h)}</h3><p>{escape(p)}</p></article>' for h, p in planning_items)
+    official_link = f'<p><a class="service-detail-link" href="{escape(GITHUB_URL)}">Elvora Technologies on GitHub ↗</a></p>' if path == '/about' else ''
     faq = ''.join(f'<details><summary>{escape(q)}</summary><p>{escape(a)}</p></details>' for q, a in page['faq'])
     related = ''.join(f'<li><a href="{escape(link)}">{escape(PAGES[link]["name"])} <span aria-hidden="true">↗</span></a></li>' for link in page['related'])
     all_services = ''.join(f'<li><a href="{escape(link)}">{escape(value["name"])}</a></li>' for link, value in PAGES.items() if link.startswith('/services/'))
@@ -187,6 +262,7 @@ def render_page(path, origin):
 <div class="seo-intro"><h1>{escape(page['title'])}</h1><p>{escape(page['intro'])}</p><a class="seo-cta" href="{action}">{cta} <span aria-hidden="true">↗</span></a></div></div>
 <div class="container seo-body"><section aria-labelledby="capabilities"><h2 id="capabilities">{heading}</h2><div class="seo-grid">{items}</div></section>
 <section class="seo-example" aria-labelledby="example"><h2 id="example">{example}</h2><p>{escape(page['use'])}</p></section>
+<section aria-labelledby="planning"><h2 id="planning">{escape(planning_heading)}</h2><div class="seo-grid">{planning}</div>{official_link}</section>
 <section aria-labelledby="questions"><h2 id="questions">Frequently asked questions</h2>{faq}</section>
 <section aria-labelledby="related"><h2 id="related">Explore related pages</h2><ul class="seo-related">{related}</ul></section>
 <div class="seo-bottom-cta"><h2>{'Share your interests' if careers else 'Ready to start a conversation?'}</h2><a class="seo-cta" href="{action}">{cta} <span aria-hidden="true">↗</span></a></div></div>
