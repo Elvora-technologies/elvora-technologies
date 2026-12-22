@@ -164,7 +164,7 @@ PLANNING = {
     '/about': (
         'Working with Elvora Technologies',
         ('Start with a clear project brief', 'Tell us what you want the software to accomplish, who will use it, what systems need integration and which constraints matter most. If you are unsure about the technology, describe the problem first. Initial discussions can help identify a focused scope before selecting a specific architecture.'),
-        ('Understand project responsibilities', 'A useful project proposal should clarify deliverables, acceptance criteria, access permissions, hosting needs and who maintains the system after handover. Discuss these topics during scoping rather than relying on assumptions. This website is the official online home of Elvora Technologies; our public GitHub organization is linked below.'),
+        ('Understand project responsibilities', 'A useful project proposal should clarify deliverables, acceptance criteria, access permissions, hosting needs and who maintains the system after handover. Discuss these topics during scoping rather than relying on assumptions. This website is the official online home of Elvora Technologies; our public GitHub profile is linked below.'),
     ),
     '/careers': (
         'Preparing an internship or career inquiry',
