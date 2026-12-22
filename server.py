@@ -14,6 +14,7 @@ import time
 import uuid
 import sys
 import platform_core
+import public_seo
 from database import PostgresConnection
 import html
 import base64
@@ -171,25 +172,56 @@ class Handler(SimpleHTTPRequestHandler):
             return None
         return user
 
+    def serve_public_page(self, path, head=False):
+        # Fixed public URL allowlist: marketing routes cannot expose arbitrary files.
+        if path.endswith('/') and path.rstrip('/') in public_seo.PAGES:
+            self.send_response(301)
+            self.send_header('Location', path.rstrip('/'))
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return True
+        if path not in (*public_seo.PUBLIC_PATHS, '/index.html', '/robots.txt', '/sitemap.xml'):
+            return False
+        with db() as connection:
+            settings = platform_core.setting(connection, 'site', {})
+        origin = public_seo.normalize_origin(settings.get('domain') or os.environ.get('ELVORA_PUBLIC_ORIGIN'))
+        if path == '/robots.txt':
+            content, mime = public_seo.robots(origin), 'text/plain'
+        elif path == '/sitemap.xml':
+            content, mime = public_seo.sitemap(origin), 'application/xml'
+        elif path in public_seo.PAGES:
+            content, mime = public_seo.render_page(path, origin), 'text/html'
+        else:
+            canonical = '/' if path in ('/', '/index.html') else path
+            filename = 'index.html' if canonical == '/' else canonical.lstrip('/')
+            content = public_seo.render_existing((ROOT / filename).read_text(encoding='utf-8'), canonical, origin)
+            mime = 'text/html'
+        raw = content.encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', mime + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(raw)))
+        self.end_headers()
+        if not head:
+            self.wfile.write(raw)
+        return True
+
+    def do_HEAD(self):
+        path = urlparse(self.path).path
+        if self.serve_public_page(path, head=True):
+            return
+        # Mirror the static allowlist used by GET for other public assets and shells.
+        resolved = Path(self.translate_path(path)).resolve()
+        allowed_pages = {'portal.html', 'intern-course.html', 'workspace.html', 'reset-password.html', 'certificate.html', 'personnel-document.html', 'offline.html', 'sw.js'}
+        if not (resolved.parent == ROOT and resolved.name in allowed_pages or resolved.is_relative_to(ROOT / 'assets')):
+            return self.send_error(404)
+        return super().do_HEAD()
+
     def do_GET(self):
         path = urlparse(self.path).path
         if platform_core.handle(self, 'GET', path):
             return
-        if path in ('/robots.txt','/sitemap.xml','/','/index.html'):
-            with db() as connection:
-                settings=platform_core.setting(connection,'site',{})
-            origin=settings.get('domain') or os.environ.get('ELVORA_PUBLIC_ORIGIN','')
-            if path=='/robots.txt':
-                content='User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /portal.html\nDisallow: /workspace.html\nDisallow: /intern-course.html\nDisallow: /reset-password.html\n'
-                if origin:content+='Sitemap: '+origin+'/sitemap.xml\n'
-                mime='text/plain'
-            elif path=='/sitemap.xml':
-                content='<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(''.join('<url><loc>'+html.escape(origin+suffix)+'</loc></url>' for suffix in ('/','/privacy.html','/terms.html')) if origin else '')+'</urlset>'
-                mime='application/xml'
-            else:
-                content=(ROOT/'index.html').read_text(encoding='utf-8');mime='text/html'
-                if origin:content=content.replace('</head>',f'<link rel="canonical" href="{html.escape(origin)}/"><meta property="og:url" content="{html.escape(origin)}/"></head>').replace('content="assets/images/elvora-logo-white.png"',f'content="{html.escape(origin)}/assets/images/elvora-logo-white.png"')
-            raw=content.encode('utf-8');self.send_response(200);self.send_header('Content-Type',mime+'; charset=utf-8');self.send_header('Content-Length',str(len(raw)));self.end_headers();self.wfile.write(raw);return
+        if self.serve_public_page(path):
+            return
         if path == "/api/health":
             return self.send_json(200, {"ok": True})
         if path == "/api/session":
