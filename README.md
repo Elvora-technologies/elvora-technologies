@@ -1,5 +1,10 @@
 # Elvora Technologies website
 
+**Official website: [Elvora Technologies](https://elvoratechnologies.software/)**
+
+Elvora Technologies provides custom AI and software development, SaaS platforms, business automation, cloud and data analytics services. Visit the official website for services, company information, project enquiries and career inquiries. This repository contains the technical source code for the website.
+
+
 ## Render and Supabase deployment
 
 Production uses PostgreSQL when `DATABASE_URL` is set. Local runs without that
