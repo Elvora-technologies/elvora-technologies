@@ -76,6 +76,46 @@ class PlatformTests(unittest.TestCase):
         saved=next(r for r in get(cookie)['records'] if r['id']==ticket['id'])
         self.assertEqual(saved['comments'][0]['text'],'Resolved')
 
+    def test_team_assignments_and_membership_scope(self):
+        _,created,_=self.req('/api/staff',{'type':'employee','role':'Developer','email':'team@example.org','name':'Second','startDate':'2025-01-01'},self.ac,self.admin['csrf'])
+        second=created['member']['id']
+        _,_,ec=self.req('/api/auth/login',{'login':'team@example.org','password':created['initialPassword']})
+        _,account,_=self.action({'action':'account','name':'Lead','login':'lead@example.org','role':'mentor'},True)
+        _,session,mc=self.req('/api/auth/login',{'login':'lead@example.org','password':account['initialPassword']})
+        def work(cookie):return self.req('/api/platform/workspace',cookie=cookie)[1]
+        def lead(data):return self.req('/api/platform/action',data,mc,session['csrf'])
+        mid=work(mc)['user']['id']
+        def assign(pid):self.assertEqual(self.action({'action':'profile','personId':pid,'mentorId':mid},True)[0],200)
+        assign(self.pid)
+        data={'action':'save-team','title':'Delivery','members':[self.pid,second]}
+        self.assertEqual(lead(data)[0],400)
+        self.assertEqual(self.action(data)[0],400)
+        assign(second)
+        status,team,_=lead(dict(data,members=[self.pid]))
+        self.assertEqual(status,200,team)
+        batch={'action':'assign-team','teamId':team['id'],'version':1,'title':'Website','kind':'project'}
+        project=lead(batch)[1]['assignmentId']
+        edit=dict(data,teamId=team['id'],version=1)
+        self.assertEqual(lead(edit)[0],200)
+        self.assertEqual(lead(batch)[0],400)
+        task=dict(batch,version=2,kind='task',title='Design',projectId=project)
+        self.assertEqual(self.action(task)[0],400)
+        self.assertEqual(lead(task)[1]['count'],2)
+        for cookie in (self.ic,ec):
+            rows=work(cookie)['records']
+            self.assertFalse(any(r['kind']=='team' for r in rows))
+            assigned=[r for r in rows if r.get('teamId')==team['id']]
+            self.assertEqual(len(assigned),2)
+            self.assertEqual(next(r for r in assigned if r['kind']=='task')['project'],
+                             next(r for r in assigned if r['kind']=='project')['id'])
+        self.assertEqual(lead(dict(edit,version=2,members=[second]))[0],200)
+        self.assertEqual(lead(dict(task,version=3,title='Revised'))[1]['count'],1)
+        self.assertFalse(any(r['title']=='Revised' for r in work(self.ic)['records']))
+        self.assertTrue(any(r['title']=='Design' for r in work(self.ic)['records']))
+        self.assertEqual(self.action({'action':'profile','personId':second,'mentorId':''},True)[0],200)
+        self.assertEqual(lead(dict(task,version=3))[0],400)
+        self.assertFalse(any(r['kind']=='team' for r in work(mc)['records']))
+
     def test_portal_task_round_trip(self):
         task={'title':'Prepare release','priority':'high','status':'on-track','deadline':'2027-02-01','notes':'Test first'}
         def patch(action):

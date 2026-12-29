@@ -68,7 +68,7 @@ function renderNav(){
   ['Organization', [['attendance','Attendance'],['leave','Leave requests'],['appointment','1:1 sessions','sessions'],['timesheet','Timesheets','clock'],['announcement','Announcements','announcements'],['discussion','Discussions'],['notification','Notifications'],['document','Documents']]],
   ['Development', [['evaluation','Evaluations','evaluations'],['goal','Goals'],['bookmark','Bookmarks'],['certificate','Certificates']]]
  ];
- if(team)groups.splice(1,0,['Team', [['people',role==='mentor'?'My mentees':'People','mentees'],['queue','Review queue','review'],['reports','Reports'],['enrollment','Learning plans','learning'],['retake','Retakes'],['stipend','Stipends']]]);
+ if(team)groups.splice(1,0,['Team', [['teams','Teams','mentees'],['people',role==='mentor'?'My mentees':'People','mentees'],['queue','Review queue','review'],['reports','Reports'],['enrollment','Learning plans','learning'],['retake','Retakes'],['stipend','Stipends']]]);
  else groups.push(['Account',[['profile','My profile','profile']]]);
  if(!team)groups[2][1].unshift(['learning','My learning'],['retake','Retakes']);
  if(admin()||role==='manager')groups[0][1].push(['enquiries','Enquiries']);
@@ -91,6 +91,7 @@ function render(){renderNav();const body=$('workspace-content');
    body.innerHTML=`<section class="ws-card"><h2>${esc(p.name)}</h2><p>${esc(p.role)} · ${esc(p.discipline)}</p><p>${esc(p.email)} ${esc(p.internId)}</p><p>Joined ${esc(p.startDate)} · Mentor ${esc(p.mentor||'Unassigned')}</p></section>`;
  }
  else if(W.view==='queue')renderRecords(body,'queue');
+ else if(W.view==='teams')renderTeams(body);
  else if(W.view==='people')people(body);
  else if(W.view==='learning')learning(body);
  else if(W.view==='reports')reports(body);
@@ -134,8 +135,62 @@ function assessmentHistory(body){
   form(`Attempt ${q.attempts} · ${q.score}%`,[{html:details}],null);
  });
 }
-function people(body){let list=W.data.people.filter(p=>(p.name+' '+p.email+' '+p.cohort).toLowerCase().includes(W.search.toLowerCase()));list.sort((a,b)=>String(a[W.sort]||'').localeCompare(String(b[W.sort]||'')));const start=W.page*20;
- body.innerHTML=`<div class="toolbar"><input id="people-search" type="search" placeholder="Search name, email or cohort" value="${esc(W.search)}"><select id="people-sort"><option value="name">Sort by name</option><option value="cohort">Sort by cohort</option><option value="endDate">Sort by end date</option></select>${admin()?'<button id="person-create" class="primary">Add person</button><button id="people-import">Import CSV</button>':''}<button id="people-export">Export CSV</button><button id="bulk-task">Assign selected</button><button id="bulk-archive">Archive selected</button><button id="save-filter">Save filter</button><button id="load-filter">Load filter</button></div><div class="table-wrap"><table><thead><tr><th>Select</th><th>Person</th><th>Cohort / mentor</th><th>Access</th><th>Actions</th></tr></thead><tbody>${list.slice(start,start+20).map(p=>`<tr><td><input type="checkbox" aria-label="Select ${esc(p.name)}" data-select="${p.id}" ${W.selected.has(p.id)?'checked':''}></td><td>${esc(p.name)}<small>${esc(p.email)}</small></td><td>${esc(p.cohort||'Unassigned')}<small>${esc(p.mentor)}</small></td><td><span class="tag">${p.archived?'Archived':p.disabled?'Disabled':p.endDate&&p.endDate<new Date().toISOString().slice(0,10)?'Expired':'Active'}</span></td><td><div class="row-actions"><button data-edit="${p.id}">Edit</button><button data-access="${p.id}">${p.disabled?'Enable':'Disable'}</button><button data-archive="${p.id}">${p.archived?'Restore':'Archive'}</button>${admin()&&p.type==='employee'&&!p.hasLogin?`<button data-enable="${p.id}">Create login</button>`:''}<button data-reset="${p.id}">Reset access</button><button data-letter="${p.id}">Letter</button></div></td></tr>`).join('')}</tbody></table></div><div class="pagination"><button id="previous" ${W.page===0?'disabled':''}>Previous</button><span>${start+1}–${Math.min(start+20,list.length)} of ${list.length}</span><button id="next" ${start+20>=list.length?'disabled':''}>Next</button></div>`;
+function renderTeams(body){
+ const teams=records('team');
+ body.innerHTML=`<div class="toolbar"><button class="primary" id="create-team">Create team</button></div>
+ <div class="card-grid">${teams.map(team=>{
+  const tasks=records('task').filter(t=>t.teamId===team.id);
+  const projects=new Set(records('project').filter(p=>p.teamId===team.id).map(p=>p.assignmentId));
+  const done=tasks.filter(t=>['completed','approved'].includes(t.status)).length;
+  return `<article class="ws-card" data-team="${esc(team.id)}">
+   <h2 class="ws-card-title">${esc(team.title)}</h2>
+   <p>${team.members.length} members &middot; ${projects.size} projects &middot; ${done} of ${tasks.length} individual tasks complete</p>
+   <ul>${team.members.map(id=>`<li>${esc(userName(id))}</li>`).join('')}</ul>
+   <div class="row-actions"><button class="primary" data-task>Assign task</button><button data-project>New project</button><button data-edit-team>Edit members</button></div>
+  </article>`;
+ }).join('')||'<p>Create a team to assign work to several people at once.</p>'}</div>`;
+ $('create-team').onclick=()=>editTeam();
+ body.querySelectorAll('[data-team]').forEach(card=>{
+  const team=teams.find(t=>t.id===card.dataset.team);
+  card.querySelector('[data-edit-team]').onclick=()=>editTeam(team);
+  card.querySelector('[data-task]').onclick=()=>assignTeam(team,'task');
+  card.querySelector('[data-project]').onclick=()=>assignTeam(team,'project');
+ });
+}
+
+function editTeam(team){
+ const today=new Date().toISOString().slice(0,10);
+ const eligible=W.data.people.filter(p=>!p.archived&&!p.disabled&&(!p.endDate||p.endDate>=today));
+ if(!eligible.length)return notice('No active people in your scope. Check People or ask an administrator to assign members.');
+ const chosen=new Set(team?.members||[]);
+ const picker=eligible.map(p=>`<label class="team-choice"><input type="checkbox" name="members" value="${esc(p.id)}" ${chosen.has(p.id)?'checked':''}><span>${esc(p.name)}<small>${esc(p.role)} / ${esc(p.email)}</small></span></label>`).join('');
+ form(team?'Edit team':'Create team',[
+  field('title','Team name','text',team?.title||'',[],true),
+  {html:`<fieldset class="team-picker"><legend>Active people in your scope</legend>${picker}</fieldset>
+  <p>Changes apply to future assignments. Existing work stays with the original recipients.</p>`}
+ ],async(d,el)=>{
+  const members=new FormData(el).getAll('members');
+  if(!members.length)throw Error('Choose at least one person.');
+  await act({action:'save-team',teamId:team?.id,version:team?.version,title:d.title,members});
+  notice('Team saved.');
+ },'Save team');
+}
+
+function assignTeam(team,kind){
+ const projects=new Map(records('project').filter(p=>p.teamId===team.id).map(p=>[p.assignmentId,p.title]));
+ const fields=[{html:`<p>Assign to ${team.members.map(id=>esc(userName(id))).join(', ')}. Each person receives a separate ${kind}.</p>`},
+  field('title',kind==='task'?'Task title':'Project name','text','',[],true)];
+ if(kind==='task')fields.push(field('projectId','Team project','select','',[['','No project'],...projects]),
+  field('priority','Priority','select','normal',['normal','high','urgent']));
+ fields.push(field('detail','Instructions','textarea'),field('dueDate','Due date','date'));
+ form(team.title,fields,async d=>{
+  const result=await act({...d,action:'assign-team',teamId:team.id,version:team.version,kind});
+  notice('Assigned to '+result.count+' team members.');
+ },kind==='task'?'Assign task':'Create project');
+}
+
+function people(body){let list=W.data.people.filter(p=>(p.name+' '+p.email+' '+(p.internId||p.id)+' '+p.cohort).toLowerCase().includes(W.search.toLowerCase()));list.sort((a,b)=>String(a[W.sort]||'').localeCompare(String(b[W.sort]||'')));const start=W.page*20;
+ body.innerHTML=`<div class="toolbar"><input id="people-search" type="search" placeholder="Search name, email or cohort" value="${esc(W.search)}"><select id="people-sort"><option value="name">Sort by name</option><option value="cohort">Sort by cohort</option><option value="endDate">Sort by end date</option></select>${admin()?'<button id="person-create" class="primary">Add person</button><button id="people-import">Import CSV</button>':''}<button id="people-export">Export CSV</button><button id="bulk-task">Assign selected</button><button id="bulk-archive">Archive selected</button><button id="save-filter">Save filter</button><button id="load-filter">Load filter</button></div><div class="table-wrap"><table><thead><tr><th>Select</th><th>Person</th><th>Cohort / mentor</th><th>Access</th><th>Actions</th></tr></thead><tbody>${list.slice(start,start+20).map(p=>`<tr><td><input type="checkbox" aria-label="Select ${esc(p.name)}" data-select="${p.id}" ${W.selected.has(p.id)?'checked':''}></td><td>${esc(p.name)}<small>${esc(p.internId||p.id)}</small><small>Login: ${esc(p.email)}</small>${p.hasLogin?'':'<small>No account yet</small>'}</td><td>${esc(p.cohort||'Unassigned')}<small>${esc(p.mentor)}</small></td><td><span class="tag">${p.archived?'Archived':p.disabled?'Disabled':p.endDate&&p.endDate<new Date().toISOString().slice(0,10)?'Expired':'Active'}</span></td><td><div class="row-actions"><button data-edit="${p.id}">Edit</button><button data-access="${p.id}">${p.disabled?'Enable':'Disable'}</button><button data-archive="${p.id}">${p.archived?'Restore':'Archive'}</button>${admin()&&p.type==='employee'&&!p.hasLogin?`<button data-enable="${p.id}">Create login</button>`:''}${p.hasLogin?`<button data-reset="${p.id}">Password reset link</button>`:''}<button data-letter="${p.id}">Letter</button></div></td></tr>`).join('')}</tbody></table></div><div class="pagination"><button id="previous" ${W.page===0?'disabled':''}>Previous</button><span>${start+1}–${Math.min(start+20,list.length)} of ${list.length}</span><button id="next" ${start+20>=list.length?'disabled':''}>Next</button></div>`;
  if(W.session.role==='mentor'){
   for(const el of body.querySelectorAll('[data-access],[data-archive],[data-edit],[data-letter],#bulk-archive,#bulk-task,[data-select]'))el.hidden=true;
  }
@@ -203,6 +258,9 @@ function newRecord(kind,title=''){
  }
 }
 function recordSummary(r){
+ return [r.teamName,recordDetails(r)].filter(Boolean).join(' / ');
+}
+function recordDetails(r){
  if(r.kind==='project'){
   const tasks=records('task').filter(t=>t.project===r.id);
   return tasks.filter(t=>['completed','approved'].includes(t.status)).length+' of '+tasks.length+' tasks completed';
@@ -249,7 +307,7 @@ function openRecord(r){
  const fs=[{html:`<p class="muted">${esc(userName(r.owner))} · ${esc(r.createdAt)}</p><div class="detail">${esc(r.detail)}</div>${r.url?`<p><a href="${esc(r.url)}" target="_blank" rel="noopener">Open submitted link</a></p>`:''}${r.attachmentId?`<p><a href="/api/platform/download?id=${esc(r.attachmentId)}">Download attachment</a></p>`:''}<div>${(r.comments||[]).map(c=>`<div class="comment"><strong>${esc(c.by)} · ${esc(c.at)}</strong><p>${esc(c.text)}</p></div>`).join('')}</div>`}];
  if(r.project)fs.push({html:'<p>Project · '+esc(records('project').find(p=>p.id===r.project)?.title||'Unassigned')+'</p>'});
  if(r.kind==='submission')fs.push({html:'<div class="rubric">Review correctness, failure handling, tests/evidence and explanation before approval. Record concrete feedback below.</div>'});
- fs.unshift({html:`<p>${['category','priority','date','dueDate','startDate','endDate','checkIn','checkOut','hours','amount','courseId','moduleId'].filter(k=>r[k]).map(k=>`${esc(k)}: <strong>${esc(r[k])}</strong>`).join(' · ')}</p>`});
+ fs.unshift({html:`<p>${['teamName','category','priority','date','dueDate','startDate','endDate','checkIn','checkOut','hours','amount','courseId','moduleId'].filter(k=>r[k]).map(k=>`${esc(k)}: <strong>${esc(r[k])}</strong>`).join(' · ')}</p>`});
  if(r.kind==='bookmark')fs.push({html:`<p><a href="intern-course.html?track=${encodeURIComponent(r.courseId)}&module=${encodeURIComponent(r.moduleId)}">Open bookmarked lesson</a></p>`});
  if(managers()&&['task','goal','appointment'].includes(r.kind))fs.push(field('title','Title','text',r.title,[],true),field('dueDate','Due date','date',r.dueDate||''));
  if(review)fs.push(field('status','Review status','select',r.status,[...new Set([r.status,...statuses].filter(Boolean))]),field('feedback',r.kind==='ticket'?'Response':'Review feedback','textarea'));

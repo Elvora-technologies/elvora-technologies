@@ -247,15 +247,19 @@ def visible_records(c,u):
     return [r for r in rows(c) if (u['role']=='admin' or r['owner']==u.get('person_id') or
         (u['role'] not in PERSON_ROLES and r['owner'] in ids) or r['owner']==u['id'] or
         (r['kind']=='announcement' and (not r.get('cohort') or r.get('cohort') in {p.get('cohort') for p in scope(c,u)})))
-        and r['kind'] not in ('personnel-document','email-outbox')
+        and r['kind'] not in ('personnel-document','email-outbox','team')
         and (u['role']=='admin' or r['kind']!='recovery')]
 
 def workspace(c,u):
     reminders(c)
     people=scope(c,u); records=visible_records(c,u)
-    if u['role']=='admin':
+    if u['role'] in ('admin','manager','mentor'):
         linked={r[0] for r in c.execute('SELECT person_id FROM users WHERE person_id IS NOT NULL')}
         for p in people: p['hasLogin']=p['id'] in linked
+        ids={p['id'] for p in people}
+        for team in rows(c,'team'):
+            if u['role']=='admin' or (team['owner']==u['id'] and set(team['members'])<=ids):
+                records.append(team)
     due=[r for r in records if r.get('dueDate') and r['dueDate']<date.today().isoformat() and r.get('status') not in ('approved','completed')]
     return {'user':{k:u.get(k) for k in ('id','name','role','person_id')},'people':[safe_person(p) for p in people],
         'records':records,'overdue':len(due),'courses':[{'id':k,'title':v['title']} for k,v in (public_catalog(c,u) if u['role'] in PERSON_ROLES else catalog(c))['courses'].items()],
@@ -286,8 +290,64 @@ def validate_period(item):
         valid = False
     require(valid,'Enter valid dates with the end after the start')
 
+def team_action(c,u,d):
+    require(u['role'] in ('admin','manager','mentor'))
+    people={p['id']:p for p in scope(c,u)}
+    today=date.today().isoformat()
+    eligible={pid for pid,p in people.items() if not p.get('archived') and not p.get('disabled')
+              and (not p.get('endDate') or p['endDate']>=today)}
+    key=clean(d.get('teamId'),80)
+    team=None
+    if key:
+        team=record(c,key)
+        require(team['kind']=='team' and (u['role']=='admin' or
+                (team['owner']==u['id'] and set(team['members'])<=people.keys())))
+        require(d.get('version')==team['version'],'Membership changed. Refresh and try again.')
+    title=clean(d.get('title'),180)
+    require(title,'Enter a name or title')
+    if d['action']=='save-team':
+        members=d.get('members')
+        require(isinstance(members,list) and 1<=len(members)<=200 and
+                all(isinstance(pid,str) and pid in eligible for pid in members)
+                and len(set(members))==len(members),'Select 1 to 200 distinct active people in your scope')
+        if team:
+            team.update(title=title,members=members,version=team['version']+1)
+            put(c,team)
+        else:
+            team=create(c,'team',u['id'],title=title,members=members,version=1)
+        audit(c,u,'save-team',team['id'])
+        return team
+    require(team and set(team['members'])<=eligible,'Update the team to remove inactive members first')
+    kind=d.get('kind')
+    require(kind in ('project','task'),'Choose a task or project')
+    due=clean(d.get('dueDate'),10)
+    if due: date.fromisoformat(due)
+    priority=clean(d.get('priority'),20) or 'normal'
+    require(priority in ('normal','high','urgent'),'Invalid priority')
+    group=ident()
+    project_id=clean(d.get('projectId'),80)
+    projects={}
+    if project_id:
+        require(kind=='task')
+        projects={r['owner']:r for r in rows(c,'project') if r.get('teamId')==key
+                  and r.get('assignmentId')==project_id and not r.get('archived')}
+        require(projects,'Project unavailable')
+    for pid in team['members']:
+        if project_id and pid not in projects:
+            source=next(iter(projects.values()))
+            projects[pid]=create(c,'project',pid,title=source['title'],detail=source['detail'],
+                dueDate=source.get('dueDate',''),status='open',teamId=key,teamName=team['title'],
+                assignmentId=project_id,author=u['id'],comments=[])
+        item=create(c,kind,pid,title=title,detail=clean(d.get('detail')),status='open',
+                    teamId=key,teamName=team['title'],assignmentId=group,author=u['id'],comments=[],
+                    dueDate=due,priority=priority,project=projects[pid]['id'] if project_id else '')
+        notify(c,pid,title,team['title']+' assigned a new '+kind+'.')
+        audit(c,u,'team-'+kind,item['id'])
+    return {'count':len(team['members']),'assignmentId':group}
+
 def action(c,u,d):
     name=d.get('action'); pid=clean(d.get('personId'),80); own=u.get('person_id')
+    if name in ('save-team','assign-team'): return team_action(c,u,d)
     if name=='personnel-document':
         require(u['role']=='admin','Only administrators can issue personnel documents')
         p=staff(c,pid); require(not p.get('archived'),'Restore this person before issuing documents')
@@ -422,7 +482,7 @@ def action(c,u,d):
         return item
     if name in ('update','comment','delete'):
         item=record(c,d.get('id')); manager=can_manage(c,u,item['owner']) or u['role']=='admin'
-        require(item['kind']!='personnel-document','Issued documents cannot be edited')
+        require(item['kind'] not in ('team','personnel-document'),'Use the dedicated workflow for this record')
         announcement_visible=item['kind']=='announcement' and (not item.get('cohort') or item.get('cohort') in {p.get('cohort') for p in scope(c,u)})
         require(manager or item['owner'] in (own,u['id']) or (name=='comment' and announcement_visible))
         require(item['kind'] not in ('email-outbox','attendance'),'This record is read only')
