@@ -177,8 +177,45 @@ function initClock() {
 /* --------------------------------------------------------------------------
    3. Database Storage & Initialization
    -------------------------------------------------------------------------- */
+function populateMentors(select, mentors, current='') {
+  select.replaceChildren(new Option('Unassigned','none'));
+  for(const m of mentors)select.add(new Option(m.name+' / '+m.login,m.id));
+  if(current && !mentors.some(m=>m.id===current))select.add(new Option('Select a replacement mentor',''));
+  select.value=current?(mentors.some(m=>m.id===current)?current:''):'none';
+}
+
+async function openMentorDialog(id) {
+  const person=workforce.find(p=>p.id===id);
+  if(!person)return;
+  const dialog=document.getElementById('mentor-dialog'),form=document.getElementById('mentor-form');
+  const choice=document.getElementById('mentor-choice'),error=document.getElementById('mentor-error');
+  const save=form.querySelector('[type=submit]');
+  const request=Symbol();
+  dialog.mentorRequest=request;
+  form.onsubmit=event=>event.preventDefault();
+  document.getElementById('mentor-title').textContent='Mentor for '+person.name;
+  error.textContent='';save.disabled=true;choice.replaceChildren();
+  dialog.showModal();
+  try{
+    const mentors=await portalApi('/api/platform/mentors');
+    if(dialog.mentorRequest!==request||!dialog.open)return;
+    populateMentors(choice,mentors,person.mentorId);
+    save.disabled=false;
+  }catch(e){if(dialog.mentorRequest===request)error.textContent=e.message;return;}
+  form.onsubmit=async event=>{
+    event.preventDefault();save.disabled=true;
+    try{
+      await portalApi('/api/platform/action',{method:'POST',body:JSON.stringify({action:'assign-mentor',ids:[id],mentorId:choice.value==='none'?'':choice.value})});
+      workforce=await portalApi('/api/staff');
+      renderAll();if(dialog.mentorRequest===request)dialog.close();showToast('Mentor updated');
+    }catch(e){if(dialog.mentorRequest===request)error.textContent=e.message;}
+    finally{if(dialog.mentorRequest===request)save.disabled=false;}
+  };
+}
+
 async function initDatabase() {
   workforce = await portalApi('/api/staff');
+  populateMentors(document.getElementById('add-mentor'),await portalApi('/api/platform/mentors'));
   const catalogue = await portalApi('/api/platform/catalog');
   for (const [id, course] of Object.entries(catalogue.courses)) {
     TRACK_CATALOG[id] = {id, title:course.title, shortName:course.shortTitle || course.title,
@@ -250,7 +287,7 @@ function initEventListeners() {
         role: document.getElementById('add-role').value.trim(),
         type: type,
         discipline: document.getElementById('add-discipline').value,
-        mentor: document.getElementById('add-mentor').value.trim() || (type === 'intern' ? 'Aarav Mehta' : 'Self / Lead'),
+        mentorId: document.getElementById('add-mentor').value==='none'?'':document.getElementById('add-mentor').value,
         startDate: document.getElementById('add-start-date').value || new Date().toISOString().split('T')[0],
         endDate: type === 'intern' ? document.getElementById('add-end-date').value : null,
         task: {
@@ -627,7 +664,7 @@ function renderTable() {
                 ${isIntern && member.internId ? `<code style="font-family: var(--font-mono); font-size: 0.65rem; color: var(--accent-amber); background: var(--accent-amber-subtle); padding: 1px 5px; border-radius: 2px; border: 1px solid var(--accent-amber-border);">${escapeHtml(member.internId)}</code>` : ''}
               </span>
               <span class="personnel-role-line">${escapeHtml(member.role)} &bull; <span style="color: var(--text-dim);">${escapeHtml(member.discipline)}</span></span>
-              ${isIntern && member.mentor ? `<span style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">Lead Mentor: ${escapeHtml(member.mentor)}</span>` : ''}
+              <span style="font-size: 0.72rem; color: var(--text-dim); font-family: var(--font-mono);">Mentor: ${escapeHtml(member.mentorId?member.mentor:'Unassigned')}</span>
             </div>
           </div>
         </td>
@@ -690,6 +727,7 @@ function renderTable() {
         <!-- Col 5: Actions -->
         <td>
           <div class="table-actions-cell">
+            <button class="action-btn-mini" onclick="openMentorDialog('${member.id}')">${member.mentorId?'Change mentor':'Assign mentor'}</button>
             <button class="action-btn-mini" onclick="openPersonnelDocument('${member.id}','offer')">Offer letter</button>
             ${isIntern ? `<button class="action-btn-mini" onclick="openPersonnelDocument('${member.id}','internship')">Certificate</button>` : ''}
             <button class="action-btn-mini action-btn-assign" onclick="openAssignModal('${member.id}')" title="Assign new task or modify current work">

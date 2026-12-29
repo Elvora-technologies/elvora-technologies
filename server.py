@@ -356,6 +356,8 @@ class Handler(SimpleHTTPRequestHandler):
                 if member["type"] == "intern":
                     member["internId"] = "INT-" + secrets.token_hex(4).upper()
                 with db() as connection:
+                    platform_core.set_mentor(connection,member,data.get('mentorId',''))
+                    member['cohort']=clean(data.get('cohort'),254)
                     connection.execute("INSERT INTO staff (id,email,payload) VALUES (?,?,?)", (member["id"], member["email"], json.dumps(member)))
                     connection.execute("INSERT INTO users VALUES (?,?,?,?,?,?)", (
                         str(uuid.uuid4()), member["email"], member["name"], member["type"], member["id"], hash_password(password)))

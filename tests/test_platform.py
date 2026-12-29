@@ -76,6 +76,36 @@ class PlatformTests(unittest.TestCase):
         saved=next(r for r in get(cookie)['records'] if r['id']==ticket['id'])
         self.assertEqual(saved['comments'][0]['text'],'Resolved')
 
+    def test_admin_assigns_and_replaces_mentors(self):
+        path='/api/platform/mentors'
+        self.assertEqual(self.req(path,cookie=self.ic)[0],400)
+        mentors=[]
+        for name in ('First','Second'):
+            _,account,_=self.action({'action':'account','name':name,'role':'mentor','login':name.lower()+'@example.org'},True)
+            _,session,cookie=self.req('/api/auth/login',{'login':account['login'],'password':account['initialPassword']})
+            mentors.append((session,cookie))
+        options=self.req(path,cookie=self.ac)[1]
+        self.assertEqual([m['name'] for m in options],['First','Second'])
+        first,second=[m['id'] for m in options]
+        status,result,_=self.req('/api/staff',{'name':'Employee','email':'employee@example.org','type':'employee',
+            'role':'Developer','startDate':'2025-01-01','mentorId':first},self.ac,self.admin['csrf'])
+        self.assertEqual(status,201,result)
+        employee=result['member']['id']
+        def visible(i):
+            return {p['id']:p['mentor'] for p in self.req('/api/platform/workspace',cookie=mentors[i][1])[1]['people']}
+        self.assertEqual(visible(0),{employee:'First'})
+        batch={'action':'assign-mentor','ids':[self.pid,employee],'mentorId':second}
+        self.assertEqual(self.action(batch)[0],400)
+        self.assertEqual(self.req('/api/platform/action',batch,mentors[0][1],mentors[0][0]['csrf'])[0],400)
+        self.assertEqual(self.action(dict(batch,mentorId='missing'),True)[0],400)
+        self.assertEqual(self.action(batch,True)[0],200)
+        self.assertEqual(visible(0),{})
+        self.assertEqual(visible(1),{employee:'Second',self.pid:'Second'})
+        self.assertEqual(self.action(dict(batch,mentorId=''),True)[0],200)
+        self.assertEqual(visible(1),{})
+        self.action({'action':'account-policy','userId':first,'disabled':True},True)
+        self.assertEqual(self.action(dict(batch,mentorId=first),True)[0],400)
+
     def test_team_assignments_and_membership_scope(self):
         _,created,_=self.req('/api/staff',{'type':'employee','role':'Developer','email':'team@example.org','name':'Second','startDate':'2025-01-01'},self.ac,self.admin['csrf'])
         second=created['member']['id']

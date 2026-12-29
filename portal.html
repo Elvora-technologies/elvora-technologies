@@ -315,8 +315,8 @@
           </div>
 
           <div class="modal-field">
-            <label class="modal-field-label">Assigned Lead / Mentor</label>
-            <input type="text" id="add-mentor" class="modal-input" placeholder="e.g. Aarav Mehta (Principal AI Architect)">
+            <label class="modal-field-label" for="add-mentor">Mentor account</label>
+            <select id="add-mentor" class="modal-input"><option value="">Unassigned</option></select>
           </div>
 
           <div class="modal-field">
@@ -536,7 +536,17 @@
   </dialog>
 
   <!-- Portal Logic -->
-  <script src="assets/js/portal.js?v=scroll-fix-1"></script>
+  <dialog id="mentor-dialog" class="document-editor">
+    <form id="mentor-form">
+      <h2 id="mentor-title">Assign mentor</h2>
+      <label>Mentor account<select class="modal-input" id="mentor-choice" required></select></label>
+      <p class="document-help">Choose Unassigned to remove a mentor. Create mentor accounts in Workspace → Access &amp; roles.</p>
+      <p class="document-error" role="alert" id="mentor-error"></p>
+      <div class="document-editor-actions"><button type="submit" class="btn-solid-white-sm">Save mentor</button>
+      <button type="button" class="btn-portal-ghost" onclick="this.closest('dialog').close()">Cancel</button></div>
+    </form>
+  </dialog>
+  <script src="assets/js/portal.js?v=mentor1"></script>
   <script src="assets/js/portal-documents.js?v=letter-4"></script>
   <script src="assets/js/documents.js?v=letter-4"></script>
   <link rel="stylesheet" href="assets/css/documents.css?v=letter-4">

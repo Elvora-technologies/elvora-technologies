@@ -361,6 +361,18 @@ def team_action(c,u,d):
         audit(c,u,'team-'+kind,item['id'])
     return {'count':len(team['members']),'assignmentId':group}
 
+def mentor_options(c):
+    return [dict(r) for r in c.execute("SELECT id,name,login FROM users WHERE role='mentor' ORDER BY name,login")
+            if allowed_account(c,dict(r))]
+
+def set_mentor(c,p,mentor_id):
+    mentor_id=clean(mentor_id,80)
+    mentor=next((m for m in mentor_options(c) if m['id']==mentor_id),None) if mentor_id else None
+    require(not mentor_id or mentor,'Choose an active mentor account')
+    if p.get('mentorId') and p['mentorId']!=mentor_id:
+        c.execute('DELETE FROM reset_tokens WHERE user_id IN (SELECT id FROM users WHERE person_id=?)',(p['id'],))
+    p.update(mentorId=mentor_id,mentor=mentor['name'] if mentor else '')
+
 def action(c,u,d):
     name=d.get('action'); pid=clean(d.get('personId'),80); own=u.get('person_id')
     if name in ('save-team','assign-team'): return team_action(c,u,d)
@@ -413,15 +425,29 @@ def action(c,u,d):
         c.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',(ident(),p['email'],p['name'],'employee',pid,S.hash_password(password)))
         audit(c,u,name,pid)
         return {'initialPassword':password}
+    if name=='assign-mentor':
+        require(u['role']=='admin','Only administrators can assign mentors')
+        ids=d.get('ids')
+        require(isinstance(ids,list) and 1<=len(ids)<=200 and all(isinstance(i,str) for i in ids)
+                and len(set(ids))==len(ids),'Select up to 200 different people')
+        require(isinstance(d.get('mentorId'),str),'Select a mentor or Unassigned')
+        for target in ids:
+            p=staff(c,target)
+            require(not p.get('archived'),'Restore archived people before assigning a mentor')
+            set_mentor(c,p,d['mentorId'])
+            save_staff(c,p)
+            audit(c,u,name,target+':'+p['mentorId'])
+        return {'count':len(ids)}
     if name=='profile':
         require(u['role'] in ('admin','manager') and can_manage(c,u,pid)); p=staff(c,pid)
-        for key in ('name','email','role','discipline','mentor','mentorId','cohort','startDate','endDate'):
+        if 'mentorId' in d or 'mentor' in d:
+            require(u['role']=='admin','Only administrators can assign mentors')
+            if 'mentorId' in d: set_mentor(c,p,d['mentorId'])
+        for key in ('name','email','role','discipline','cohort','startDate','endDate'):
             if key in d:
-                if key in ('mentorId','cohort') and u['role']!='admin':
+                if key=='cohort' and u['role']!='admin':
                     require(d[key]==p.get(key,''),'Only administrators can change assignments')
                 p[key]=clean(d[key],254)
-        if p.get('mentorId'):
-            require(c.execute("SELECT id FROM users WHERE id=? AND role IN ('mentor','manager','admin')",(p['mentorId'],)).fetchone(),'Invalid mentor account')
         checked=S.validate_member(p); p.update({k:checked[k] for k in ('name','email','role','discipline','mentor','startDate','endDate')})
         for key in ('disabled','archived'):
             if key in d: p[key]=bool(d[key])
@@ -631,7 +657,10 @@ def handle(h,method,path):
                 src.backup(dst); dst.execute('DELETE FROM sessions'); dst.execute('INSERT INTO audit VALUES (?,?,?,?,?)',(ident(),u['id'],'restore-backup',name,now())); dst.commit()
             h.send_json(200,{'ok':True,'message':'Restored. Sign in again.'}); return True
         with S.LOCK,S.db() as c:
-            if path=='/api/platform/personnel-documents':
+            if path=='/api/platform/mentors':
+                require(method=='GET' and u['role']=='admin')
+                result=mentor_options(c)
+            elif path=='/api/platform/personnel-documents':
                 require(method=='GET' and u['role']=='admin','Administrator access required')
                 pid=(d.get('personId') or [''])[0]
                 result=[{'title':r['title'],'issuedAt':r['issuedAt'],'url':('personnel-document.html?id='+r['id']) if r['documentType']=='offer' else ('certificate.html?id='+r['verification'])} for r in rows(c,'personnel-document') if r['owner']==pid]

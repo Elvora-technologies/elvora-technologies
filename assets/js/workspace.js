@@ -60,7 +60,27 @@ function form(title,fields,save,button='Save'){
 }
 const peopleOptions=()=>W.data.people.filter(p=>!p.archived).map(p=>[p.id,p.name]);
 const courseOptions=()=>[['','No course'],...W.data.courses.map(c=>[c.id,c.title])];
-function personFields(p={}){return [field('name','Full name','text',p.name||'',[],true),field('email','Email','email',p.email||'',[],true),field('role','Role title','text',p.role||'Engineering Intern',[],true),field('type','Personnel type','select',p.type||'intern',['intern','employee']),field('discipline','Discipline','text',p.discipline||''),field('mentor','Mentor name','text',p.mentor||''),field('mentorId','Mentor account','select',p.mentorId||'',[['','Unassigned'],...W.data.accounts.filter(a=>a.role!=='intern').map(a=>[a.id,a.name])]),field('cohort','Cohort','text',p.cohort||''),field('startDate','Start date','date',p.startDate||new Date().toISOString().slice(0,10),[],true),field('endDate','Internship end date','date',p.endDate||'')];}
+function mentorField(current=''){
+ const choices=W.data.accounts.filter(a=>a.role==='mentor'&&!a.disabled).map(a=>[a.id,a.name+' / '+a.login]);
+ const options=[['','Unassigned'],...choices];
+ if(current&&!choices.some(([id])=>id===current))options.unshift(['keep','Keep existing assignment']);
+ return field('mentorId','Mentor account','select',current,options);
+}
+function chooseMentor(ids){
+ if(!ids.length)return notice('Select people first.');
+ const people=W.data.people.filter(p=>ids.includes(p.id));
+ const current=people.length===1?people[0].mentorId:'';
+ const mentor=mentorField(current);
+ if(ids.length>1){mentor.options.unshift(['choose','Choose a mentor']);mentor.value='choose';}
+ form('Assign mentor',[{html:`<p>${people.map(p=>esc(p.name)).join(', ')}</p><p>Choose Unassigned to remove the current mentor.</p>`},mentor],async d=>{
+  if(d.mentorId==='choose')throw Error('Choose a mentor or Unassigned.');
+  if(d.mentorId==='keep')return;
+  const result=await act({action:'assign-mentor',ids,mentorId:d.mentorId});
+  W.selected.clear();
+  notice('Mentor assignment updated for '+result.count+' people.');
+ },'Save mentor');
+}
+function personFields(p={}){return [field('name','Full name','text',p.name||'',[],true),field('email','Email','email',p.email||'',[],true),field('role','Role title','text',p.role||'Engineering Intern',[],true),field('type','Personnel type','select',p.type||'intern',['intern','employee']),field('discipline','Discipline','text',p.discipline||''),mentorField(p.mentorId),field('cohort','Cohort','text',p.cohort||''),field('startDate','Start date','date',p.startDate||new Date().toISOString().slice(0,10),[],true),field('endDate','Internship end date','date',p.endDate||'')];}
 function renderNav(){
  const team=managers(),role=W.session.role;
  const groups=[
@@ -91,7 +111,7 @@ function render(){renderNav();const body=$('workspace-content');
  if(W.view==='overview')overview(body);
  else if(W.view==='profile'){
    const p=W.data.people[0];
-   body.innerHTML=`<section class="ws-card"><h2>${esc(p.name)}</h2><p>${esc(p.role)} · ${esc(p.discipline)}</p><p>${esc(p.email)} ${esc(p.internId)}</p><p>Joined ${esc(p.startDate)} · Mentor ${esc(p.mentor||'Unassigned')}</p></section>`;
+   body.innerHTML=`<section class="ws-card"><h2>${esc(p.name)}</h2><p>${esc(p.role)} · ${esc(p.discipline)}</p><p>${esc(p.email)} ${esc(p.internId)}</p><p>Joined ${esc(p.startDate)} · Mentor ${esc(p.mentorId?p.mentor:'Unassigned')}</p></section>`;
  }
  else if(W.view==='queue')renderRecords(body,'queue');
  else if(W.view==='my-teams')renderMyTeams(body);
@@ -210,14 +230,18 @@ function assignTeam(team,kind){
 }
 
 function people(body){let list=W.data.people.filter(p=>(p.name+' '+p.email+' '+(p.internId||p.id)+' '+p.cohort).toLowerCase().includes(W.search.toLowerCase()));list.sort((a,b)=>String(a[W.sort]||'').localeCompare(String(b[W.sort]||'')));const start=W.page*20;
- body.innerHTML=`<div class="toolbar"><input id="people-search" type="search" placeholder="Search name, email or cohort" value="${esc(W.search)}"><select id="people-sort"><option value="name">Sort by name</option><option value="cohort">Sort by cohort</option><option value="endDate">Sort by end date</option></select>${admin()?'<button id="person-create" class="primary">Add person</button><button id="people-import">Import CSV</button>':''}<button id="people-export">Export CSV</button><button id="bulk-task">Assign selected</button><button id="bulk-archive">Archive selected</button><button id="save-filter">Save filter</button><button id="load-filter">Load filter</button></div><div class="table-wrap"><table><thead><tr><th>Select</th><th>Person</th><th>Cohort / mentor</th><th>Access</th><th>Actions</th></tr></thead><tbody>${list.slice(start,start+20).map(p=>`<tr><td><input type="checkbox" aria-label="Select ${esc(p.name)}" data-select="${p.id}" ${W.selected.has(p.id)?'checked':''}></td><td>${esc(p.name)}<small>${esc(p.internId||p.id)}</small><small>Login: ${esc(p.email)}</small>${p.hasLogin?'':'<small>No account yet</small>'}</td><td>${esc(p.cohort||'Unassigned')}<small>${esc(p.mentor)}</small></td><td><span class="tag">${p.archived?'Archived':p.disabled?'Disabled':p.endDate&&p.endDate<new Date().toISOString().slice(0,10)?'Expired':'Active'}</span></td><td><div class="row-actions"><button data-edit="${p.id}">Edit</button><button data-access="${p.id}">${p.disabled?'Enable':'Disable'}</button><button data-archive="${p.id}">${p.archived?'Restore':'Archive'}</button>${admin()&&p.type==='employee'&&!p.hasLogin?`<button data-enable="${p.id}">Create login</button>`:''}${p.hasLogin?`<button data-reset="${p.id}">Password reset link</button>`:''}<button data-letter="${p.id}">Letter</button></div></td></tr>`).join('')}</tbody></table></div><div class="pagination"><button id="previous" ${W.page===0?'disabled':''}>Previous</button><span>${start+1}–${Math.min(start+20,list.length)} of ${list.length}</span><button id="next" ${start+20>=list.length?'disabled':''}>Next</button></div>`;
+ body.innerHTML=`<div class="toolbar"><input id="people-search" type="search" placeholder="Search name, email or cohort" value="${esc(W.search)}"><select id="people-sort"><option value="name">Sort by name</option><option value="cohort">Sort by cohort</option><option value="endDate">Sort by end date</option></select>${admin()?'<button id="person-create" class="primary">Add person</button><button id="people-import">Import CSV</button><button id="mentor-selected">Assign mentor to selected</button>':''}<button id="people-export">Export CSV</button><button id="bulk-task">Assign selected</button><button id="bulk-archive">Archive selected</button><button id="save-filter">Save filter</button><button id="load-filter">Load filter</button></div><div class="table-wrap"><table><thead><tr><th>Select</th><th>Person</th><th>Cohort / mentor</th><th>Access</th><th>Actions</th></tr></thead><tbody>${list.slice(start,start+20).map(p=>`<tr><td><input type="checkbox" aria-label="Select ${esc(p.name)}" data-select="${p.id}" ${W.selected.has(p.id)?'checked':''}></td><td>${esc(p.name)}<small>${esc(p.internId||p.id)}</small><small>Login: ${esc(p.email)}</small>${p.hasLogin?'':'<small>No account yet</small>'}</td><td>${esc(p.cohort||'Unassigned')}<small>${esc(p.mentorId?p.mentor:'Unassigned')}</small></td><td><span class="tag">${p.archived?'Archived':p.disabled?'Disabled':p.endDate&&p.endDate<new Date().toISOString().slice(0,10)?'Expired':'Active'}</span></td><td><div class="row-actions">${admin()&&!p.archived?`<button data-mentor="${p.id}">${p.mentorId?'Change mentor':'Assign mentor'}</button>`:''}<button data-edit="${p.id}">Edit</button><button data-access="${p.id}">${p.disabled?'Enable':'Disable'}</button><button data-archive="${p.id}">${p.archived?'Restore':'Archive'}</button>${admin()&&p.type==='employee'&&!p.hasLogin?`<button data-enable="${p.id}">Create login</button>`:''}${p.hasLogin?`<button data-reset="${p.id}">Password reset link</button>`:''}<button data-letter="${p.id}">Letter</button></div></td></tr>`).join('')}</tbody></table></div><div class="pagination"><button id="previous" ${W.page===0?'disabled':''}>Previous</button><span>${start+1}–${Math.min(start+20,list.length)} of ${list.length}</span><button id="next" ${start+20>=list.length?'disabled':''}>Next</button></div>`;
  if(W.session.role==='mentor'){
   for(const el of body.querySelectorAll('[data-access],[data-archive],[data-edit],[data-letter],#bulk-archive,#bulk-task,[data-select]'))el.hidden=true;
  }
  $('people-sort').value=W.sort;$('people-sort').onchange=e=>{W.sort=e.target.value;render();};$('people-search').oninput=e=>{W.search=e.target.value;W.page=0;const pos=e.target.selectionStart;people(body);$('people-search').focus();$('people-search').setSelectionRange(pos,pos);};
  $('previous').onclick=()=>{W.page--;render();};$('next').onclick=()=>{W.page++;render();};
  body.querySelectorAll('[data-select]').forEach(b=>b.onchange=()=>b.checked?W.selected.add(b.dataset.select):W.selected.delete(b.dataset.select));
- body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const p=W.data.people.find(x=>x.id===b.dataset.edit);form('Edit personnel',personFields(p).filter(f=>f.name!=='type'&&(admin()||!['mentorId','cohort'].includes(f.name))),d=>act({...d,action:'profile',personId:p.id}));});
+ if(admin()){
+  $('mentor-selected').onclick=()=>chooseMentor([...W.selected]);
+  body.querySelectorAll('[data-mentor]').forEach(b=>b.onclick=()=>chooseMentor([b.dataset.mentor]));
+ }
+ body.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const p=W.data.people.find(x=>x.id===b.dataset.edit);form('Edit personnel',personFields(p).filter(f=>f.name!=='type'&&(admin()||!['mentorId','cohort'].includes(f.name))),d=>{if(d.mentorId==='keep')delete d.mentorId;return act({...d,action:'profile',personId:p.id});});});
  body.querySelectorAll('[data-access]').forEach(b=>b.onclick=async()=>{const p=W.data.people.find(x=>x.id===b.dataset.access);await guarded(()=>act({action:'profile',personId:p.id,disabled:!p.disabled}));});
  body.querySelectorAll('[data-archive]').forEach(b=>b.onclick=async()=>{const p=W.data.people.find(x=>x.id===b.dataset.archive);if(confirm(`${p.archived?'Restore':'Archive'} ${p.name}?`))await guarded(()=>act({action:'profile',personId:p.id,archived:!p.archived}));});
  body.querySelectorAll('[data-enable]').forEach(b=>b.onclick=()=>guarded(async()=>{
@@ -226,7 +250,7 @@ function people(body){let list=W.data.people.filter(p=>(p.name+' '+p.email+' '+(
  }));
  body.querySelectorAll('[data-reset]').forEach(b=>b.onclick=()=>resetLink(b.dataset.reset));
  body.querySelectorAll('[data-letter]').forEach(b=>b.onclick=()=>letter(W.data.people.find(x=>x.id===b.dataset.letter)));
- if(admin()){$('person-create').onclick=()=>form('Add personnel',personFields(),async d=>{const created=await api('/api/staff',{method:'POST',body:JSON.stringify({...d,task:{title:'Onboarding'}})});await act({...d,action:'profile',personId:created.member.id});if(created.initialPassword)notice(`Created ${created.member.internId||created.member.email}. Initial password (copy now): ${created.initialPassword}`);});$('people-import').onclick=importPeople;}
+ if(admin()){$('person-create').onclick=()=>form('Add personnel',personFields(),async d=>{const created=await api('/api/staff',{method:'POST',body:JSON.stringify({...d,task:{title:'Onboarding'}})});if(created.initialPassword)notice(`Created ${created.member.internId||created.member.email}. Initial password (copy now): ${created.initialPassword}`);});$('people-import').onclick=importPeople;}
  $('people-export').onclick=()=>csv('people.csv',[['Name','Email','Role','Cohort','End date','Archived'],...list.map(p=>[p.name,p.email,p.role,p.cohort,p.endDate,p.archived||false])]);
  $('bulk-task').onclick=()=>{if(!W.selected.size)return notice('Select people first.');form('Assign work to selected people',[field('title','Assignment title','text','',[],true),field('detail','Instructions','textarea'),field('dueDate','Due date','date')],d=>act({...d,action:'bulk',operation:'assign',ids:[...W.selected]}));};
  $('bulk-archive').onclick=async()=>{if(W.selected.size&&confirm(`Archive ${W.selected.size} selected accounts?`))await guarded(()=>act({action:'bulk',operation:'archive',ids:[...W.selected]}));};
