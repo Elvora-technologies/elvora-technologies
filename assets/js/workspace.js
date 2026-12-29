@@ -69,7 +69,10 @@ function renderNav(){
   ['Development', [['evaluation','Evaluations','evaluations'],['goal','Goals'],['bookmark','Bookmarks'],['certificate','Certificates']]]
  ];
  if(team)groups.splice(1,0,['Team', [['teams','Teams','mentees'],['people',role==='mentor'?'My mentees':'People','mentees'],['queue','Review queue','review'],['reports','Reports'],['enrollment','Learning plans','learning'],['retake','Retakes'],['stipend','Stipends']]]);
- else groups.push(['Account',[['profile','My profile','profile']]]);
+ else {
+  groups[0][1].splice(1,0,['my-teams','My teams','mentees']);
+  groups.push(['Account',[['profile','My profile','profile']]]);
+ }
  if(!team)groups[2][1].unshift(['learning','My learning'],['retake','Retakes']);
  if(admin()||role==='manager')groups[0][1].push(['enquiries','Enquiries']);
  if(admin())groups.push(['Administration',[['recovery','Recovery'],['accounts','Access & roles'],['courses','Course editor'],['site','Website content'],['case-study','Case studies'],['backups','Backup & restore'],['audit','Audit log']]]);
@@ -91,6 +94,7 @@ function render(){renderNav();const body=$('workspace-content');
    body.innerHTML=`<section class="ws-card"><h2>${esc(p.name)}</h2><p>${esc(p.role)} · ${esc(p.discipline)}</p><p>${esc(p.email)} ${esc(p.internId)}</p><p>Joined ${esc(p.startDate)} · Mentor ${esc(p.mentor||'Unassigned')}</p></section>`;
  }
  else if(W.view==='queue')renderRecords(body,'queue');
+ else if(W.view==='my-teams')renderMyTeams(body);
  else if(W.view==='teams')renderTeams(body);
  else if(W.view==='people')people(body);
  else if(W.view==='learning')learning(body);
@@ -135,6 +139,22 @@ function assessmentHistory(body){
   form(`Attempt ${q.attempts} · ${q.score}%`,[{html:details}],null);
  });
 }
+function renderMyTeams(body){
+ const teams=W.data.myTeams||[];
+ if(!teams.length){
+  body.innerHTML='<section class="empty"><h2>No team assigned yet</h2><p>Your teammates will appear here when you join a team.</p></section>';
+  return;
+ }
+ body.innerHTML=`<div class="card-grid">${teams.map(team=>`
+  <article class="ws-card">
+   <div class="ws-card-head"><h2 class="ws-card-title">${esc(team.title)}</h2>
+   <span class="tag">${team.members.length} ${team.members.length===1?'member':'members'}</span></div>
+   <ul class="team-roster">${team.members.map(p=>`
+    <li><strong>${esc(p.name)}</strong>${p.isSelf?' <span class="tag">You</span>':''}
+    <small>${esc(p.role)}</small></li>`).join('')}</ul>
+  </article>`).join('')}</div>`;
+}
+
 function renderTeams(body){
  const teams=records('team');
  body.innerHTML=`<div class="toolbar"><button class="primary" id="create-team">Create team</button></div>

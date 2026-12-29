@@ -1137,5 +1137,8 @@ button, input, select, textarea {
 .team-picker .team-choice{display:flex;gap:12px;align-items:center;padding:9px 0;margin:0;cursor:pointer}
 .team-choice input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--brand)}
 .team-choice small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.team-roster{list-style:none;padding:0;margin:0}
+.team-roster li{border-top:1px solid var(--border-light);padding:12px 0}
+.team-roster small{display:block;color:var(--text-muted);margin-top:3px}
 [data-team] ul{padding-left:18px;margin:14px 0 20px}
 [data-team] .row-actions{display:flex;gap:8px;flex-wrap:wrap}

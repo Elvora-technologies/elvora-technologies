@@ -93,6 +93,7 @@ class PlatformTests(unittest.TestCase):
         assign(second)
         status,team,_=lead(dict(data,members=[self.pid]))
         self.assertEqual(status,200,team)
+        self.assertEqual(work(ec)['myTeams'],[])
         batch={'action':'assign-team','teamId':team['id'],'version':1,'title':'Website','kind':'project'}
         project=lead(batch)[1]['assignmentId']
         edit=dict(data,teamId=team['id'],version=1)
@@ -102,13 +103,20 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(self.action(task)[0],400)
         self.assertEqual(lead(task)[1]['count'],2)
         for cookie in (self.ic,ec):
-            rows=work(cookie)['records']
+            workspace=work(cookie)
+            rows=workspace['records']
+            self.assertEqual(len(workspace['people']),1)
+            self.assertEqual(workspace['myTeams'],[{'title':'Delivery','members':[
+                {'name':'Platform Intern','role':'Engineer','isSelf':cookie==self.ic},
+                {'name':'Second','role':'Developer','isSelf':cookie==ec}]}])
             self.assertFalse(any(r['kind']=='team' for r in rows))
             assigned=[r for r in rows if r.get('teamId')==team['id']]
             self.assertEqual(len(assigned),2)
             self.assertEqual(next(r for r in assigned if r['kind']=='task')['project'],
                              next(r for r in assigned if r['kind']=='project')['id'])
         self.assertEqual(lead(dict(edit,version=2,members=[second]))[0],200)
+        self.assertEqual(work(self.ic)['myTeams'],[])
+        self.assertEqual(len(work(ec)['myTeams'][0]['members']),1)
         self.assertEqual(lead(dict(task,version=3,title='Revised'))[1]['count'],1)
         self.assertFalse(any(r['title']=='Revised' for r in work(self.ic)['records']))
         self.assertTrue(any(r['title']=='Design' for r in work(self.ic)['records']))

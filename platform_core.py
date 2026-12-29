@@ -250,6 +250,21 @@ def visible_records(c,u):
         and r['kind'] not in ('personnel-document','email-outbox','team')
         and (u['role']=='admin' or r['kind']!='recovery')]
 
+def member_teams(c,person_id):
+    teams=[t for t in rows(c,'team') if not t.get('archived') and person_id in t['members']]
+    if not teams: return []
+    ids={pid for team in teams for pid in team['members']}
+    members={}
+    today=date.today().isoformat()
+    for row in c.execute('SELECT id,payload FROM staff'):
+        pid=row['id']
+        if pid not in ids: continue
+        p=json.loads(row['payload'])
+        if p.get('archived') or p.get('disabled') or (p.get('endDate') and p['endDate']<today): continue
+        members[pid]={'name':p['name'],'role':p['role'],'isSelf':pid==person_id}
+    return [{'title':t['title'],'members':[members[pid] for pid in t['members'] if pid in members]}
+            for t in teams if person_id in members]
+
 def workspace(c,u):
     reminders(c)
     people=scope(c,u); records=visible_records(c,u)
@@ -262,6 +277,7 @@ def workspace(c,u):
                 records.append(team)
     due=[r for r in records if r.get('dueDate') and r['dueDate']<date.today().isoformat() and r.get('status') not in ('approved','completed')]
     return {'user':{k:u.get(k) for k in ('id','name','role','person_id')},'people':[safe_person(p) for p in people],
+        'myTeams':member_teams(c,u['person_id']) if u['role'] in PERSON_ROLES else [],
         'records':records,'overdue':len(due),'courses':[{'id':k,'title':v['title']} for k,v in (public_catalog(c,u) if u['role'] in PERSON_ROLES else catalog(c))['courses'].items()],
         'history':[dict(json.loads(r['payload']),owner=r['owner'],course=r['course'],module=r['module']) for r in c.execute('SELECT * FROM assessments ORDER BY rowid DESC') if r['owner'] in {p['id'] for p in people}],
         'accounts':[dict(dict(r),cohorts=setting(c,'cohorts:'+r['id'],[]),disabled=bool(json.loads((c.execute('SELECT payload FROM account_policy WHERE user_id=?',(r['id'],)).fetchone() or ['{}'])[0]).get('disabled'))) for r in c.execute("SELECT id,login,name,role FROM users WHERE person_id IS NULL")] if u['role']=='admin' else [],
