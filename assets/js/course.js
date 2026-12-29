@@ -158,7 +158,7 @@ function initInternAuth() {
   const logoutBtn = document.getElementById('btn-intern-logout');
   const passwordInput = document.getElementById('intern-password-input');
   courseApi('/api/session').then(async session => {
-    if (session.role !== 'intern') return showAuthGate();
+    if (!['intern','employee'].includes(session.role)) return showAuthGate();
     courseCsrf = session.csrf;
     currentIntern = await courseApi('/api/course/me');
     await loadAcademyCatalog();
@@ -183,7 +183,7 @@ function initInternAuth() {
     const selectBox = document.getElementById('course-track-select');
     if (selectBox) selectBox.value = activeCourseId;
     document.getElementById('intern-profile-name').textContent = currentIntern.name;
-    document.getElementById('intern-profile-id').textContent = currentIntern.internId || 'INTERN';
+    document.getElementById('intern-profile-id').textContent = currentIntern.internId || currentIntern.role;
     const requestedModule = Number(new URLSearchParams(location.search).get('module'));
     activeModuleId = ALL_COURSES[activeCourseId].modules.some(m=>m.id===requestedModule) ? requestedModule : getActiveCourseProgress().lastModule || 1;
     renderSidebarList();
@@ -199,7 +199,7 @@ function initInternAuth() {
         const session = await courseApi('/api/auth/login', { method: 'POST', body: JSON.stringify({
           login: internIdInput.value.trim().toLowerCase(), password: passwordInput.value
         }) });
-        if (session.role !== 'intern') throw new Error('Intern account required');
+        if (!['intern','employee'].includes(session.role)) throw new Error('Employee or intern account required');
         courseCsrf = session.csrf;
         currentIntern = await courseApi('/api/course/me');
     await loadAcademyCatalog();

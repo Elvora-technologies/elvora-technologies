@@ -14,13 +14,15 @@ import time
 import uuid
 import smtplib
 from email.message import EmailMessage
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs
 
 S = None
 CATALOG = Path(__file__).parent / 'curriculum' / 'catalog.json'
-KINDS = {'task', 'submission', 'discussion', 'announcement', 'leave', 'timesheet',
+WORK_ZONE = timezone(timedelta(hours=5, minutes=30))
+PERSON_ROLES = ('intern','employee')
+KINDS = {'ticket','evaluation','task', 'submission', 'discussion', 'announcement', 'leave', 'timesheet',
          'attendance', 'stipend', 'appointment', 'document', 'goal', 'bookmark',
          'retake', 'recovery', 'notification', 'enrollment', 'certificate', 'project', 'case-study'}
 
@@ -89,7 +91,7 @@ def save_staff(c,p): c.execute('UPDATE staff SET email=?,payload=? WHERE id=?',(
 def scope(c,u):
     all_staff=[json.loads(r[0]) for r in c.execute('SELECT payload FROM staff')]
     if u['role']=='admin': return all_staff
-    if u['role']=='intern': return [p for p in all_staff if p['id']==u['person_id']]
+    if u['role'] in PERSON_ROLES: return [p for p in all_staff if p['id']==u['person_id']]
     cohorts=setting(c,'cohorts:'+u['id'],[])
     return [p for p in all_staff if p.get('mentorId')==u['id'] or (u['role']=='manager' and p.get('cohort') in cohorts)]
 def can_manage(c,u,pid): return u['role'] in ('admin','manager','mentor') and pid in {p['id'] for p in scope(c,u)}
@@ -243,22 +245,46 @@ def deliver_mail():
 def visible_records(c,u):
     ids={p['id'] for p in scope(c,u)}
     return [r for r in rows(c) if (u['role']=='admin' or r['owner']==u.get('person_id') or
-        (u['role']!='intern' and r['owner'] in ids) or r['owner']==u['id'] or
+        (u['role'] not in PERSON_ROLES and r['owner'] in ids) or r['owner']==u['id'] or
         (r['kind']=='announcement' and (not r.get('cohort') or r.get('cohort') in {p.get('cohort') for p in scope(c,u)})))
-        and r['kind']!='personnel-document'
-        and (u['role']!='intern' or r['kind'] not in ('recovery',))]
+        and r['kind'] not in ('personnel-document','email-outbox')
+        and (u['role']=='admin' or r['kind']!='recovery')]
 
 def workspace(c,u):
     reminders(c)
     people=scope(c,u); records=visible_records(c,u)
+    if u['role']=='admin':
+        linked={r[0] for r in c.execute('SELECT person_id FROM users WHERE person_id IS NOT NULL')}
+        for p in people: p['hasLogin']=p['id'] in linked
     due=[r for r in records if r.get('dueDate') and r['dueDate']<date.today().isoformat() and r.get('status') not in ('approved','completed')]
     return {'user':{k:u.get(k) for k in ('id','name','role','person_id')},'people':[safe_person(p) for p in people],
-        'records':records,'overdue':len(due),'courses':[{'id':k,'title':v['title']} for k,v in (public_catalog(c,u) if u['role']=='intern' else catalog(c))['courses'].items()],
+        'records':records,'overdue':len(due),'courses':[{'id':k,'title':v['title']} for k,v in (public_catalog(c,u) if u['role'] in PERSON_ROLES else catalog(c))['courses'].items()],
         'history':[dict(json.loads(r['payload']),owner=r['owner'],course=r['course'],module=r['module']) for r in c.execute('SELECT * FROM assessments ORDER BY rowid DESC') if r['owner'] in {p['id'] for p in people}],
-        'accounts':[dict(dict(r),cohorts=setting(c,'cohorts:'+r['id'],[]),disabled=bool(json.loads((c.execute('SELECT payload FROM account_policy WHERE user_id=?',(r['id'],)).fetchone() or ['{}'])[0]).get('disabled'))) for r in c.execute("SELECT id,login,name,role FROM users WHERE role!='intern'")] if u['role']=='admin' else [],
+        'accounts':[dict(dict(r),cohorts=setting(c,'cohorts:'+r['id'],[]),disabled=bool(json.loads((c.execute('SELECT payload FROM account_policy WHERE user_id=?',(r['id'],)).fetchone() or ['{}'])[0]).get('disabled'))) for r in c.execute("SELECT id,login,name,role FROM users WHERE person_id IS NULL")] if u['role']=='admin' else [],
         'enquiries':[dict(json.loads(r['payload']),id=r['id'],submittedAt=r['created_at']) for r in c.execute('SELECT * FROM enquiries')] if u['role'] in ('admin','manager') else [],
         'audit':[dict(r) for r in c.execute('SELECT * FROM audit ORDER BY at DESC LIMIT 200')] if u['role']=='admin' else [],
         'operations':{'emailConfigured':bool(os.environ.get('ELVORA_SMTP_HOST') and os.environ.get('ELVORA_SMTP_FROM')),'emailPending':sum(r.get('status')=='pending' for r in rows(c,'email-outbox')),'emailFailed':sum(r.get('status')=='failed' for r in rows(c,'email-outbox'))} if u['role']=='admin' else {}}
+
+def sync_personnel_task(c, task):
+    # Only the active portal assignment drives the single portal progress card.
+    person=staff(c,task['owner'])
+    current=person.get('task') or {}
+    if current.get('recordId')!=task['id']: return
+    status=task.get('status')
+    current['status']={'completed':'completed','approved':'completed','submitted':'in-review','blocked':'blocked'}.get(status,'on-track')
+    if current['status']=='completed': current['progress']=100
+    elif current.get('progress')==100: current['progress']=0
+    current.update(title=task['title'],deadline=task.get('dueDate',''))
+    save_staff(c,person)
+
+def validate_period(item):
+    if item['kind'] not in ('appointment','leave'): return
+    try:
+        start, end = [datetime.fromisoformat(item[key]) for key in ('startDate','endDate')]
+        valid = end > start if item['kind']=='appointment' else end >= start
+    except (TypeError,ValueError,KeyError):
+        valid = False
+    require(valid,'Enter valid dates with the end after the start')
 
 def action(c,u,d):
     name=d.get('action'); pid=clean(d.get('personId'),80); own=u.get('person_id')
@@ -286,15 +312,40 @@ def action(c,u,d):
         audit(c,u,'issue-'+kind,item['id'])
         return {'id':item['id'],'url':('personnel-document.html?id='+item['id']) if kind=='offer' else ('certificate.html?id='+item['verification'])}
     if name=='clock':
-        require(own,'An intern account is required');today=date.today().isoformat()
-        item=next((r for r in rows(c,'attendance') if r['owner']==own and r.get('date')==today),None)
-        if not item:item=create(c,'attendance',own,title='Attendance '+today,date=today,checkIn=now(),status='present')
-        else:require(not item.get('checkOut'),'Already checked out today');item['checkOut']=now();item['status']='completed';put(c,item)
+        require(own,'A personnel account is required')
+        stamp=datetime.now(timezone.utc).replace(microsecond=0)
+        today=stamp.astimezone(WORK_ZONE).date().isoformat()
+        entries=[r for r in rows(c,'attendance') if r['owner']==own and r.get('checkIn') and not r.get('archived')]
+        item=next((r for r in entries if not r.get('checkOut')),None)
+        if item:
+            require(d.get('operation','out')=='out','Already checked in')
+            seconds=(stamp-datetime.fromisoformat(item['checkIn'])).total_seconds()
+            require(seconds>=0,'Invalid check-in time')
+            item.update(checkOut=stamp.isoformat(),hours=round(seconds/3600,2),status='completed')
+            put(c,item)
+        else:
+            require(d.get('operation','in')=='in','Check in first')
+            require(not any(r['date']==today for r in entries),'Already checked out today')
+            item=create(c,'attendance',own,title='Attendance '+today,date=today,checkIn=stamp.isoformat(),status='present')
         audit(c,u,'attendance-clock',item['id']);return item
+    if name=='enable-employee':
+        require(u['role']=='admin')
+        p=staff(c,pid)
+        require(p['type']=='employee' and not p.get('archived') and not p.get('disabled'),'Active employee required')
+        require(not c.execute('SELECT id FROM users WHERE person_id=? OR login=?',(pid,p['email'])).fetchone(),'Account already exists')
+        password=secrets.token_urlsafe(18)
+        c.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',(ident(),p['email'],p['name'],'employee',pid,S.hash_password(password)))
+        audit(c,u,name,pid)
+        return {'initialPassword':password}
     if name=='profile':
-        require(can_manage(c,u,pid)); p=staff(c,pid)
+        require(u['role'] in ('admin','manager') and can_manage(c,u,pid)); p=staff(c,pid)
         for key in ('name','email','role','discipline','mentor','mentorId','cohort','startDate','endDate'):
-            if key in d: p[key]=clean(d[key],254)
+            if key in d:
+                if key in ('mentorId','cohort') and u['role']!='admin':
+                    require(d[key]==p.get(key,''),'Only administrators can change assignments')
+                p[key]=clean(d[key],254)
+        if p.get('mentorId'):
+            require(c.execute("SELECT id FROM users WHERE id=? AND role IN ('mentor','manager','admin')",(p['mentorId'],)).fetchone(),'Invalid mentor account')
         checked=S.validate_member(p); p.update({k:checked[k] for k in ('name','email','role','discipline','mentor','startDate','endDate')})
         for key in ('disabled','archived'):
             if key in d: p[key]=bool(d[key])
@@ -321,24 +372,38 @@ def action(c,u,d):
         c.execute('INSERT INTO reset_tokens VALUES (?,?,?)',(hashlib.sha256(token.encode()).hexdigest(),target[0],int(time.time())+1800))
         audit(c,u,name,target[0]); return {'resetLink':'reset-password.html#'+token,'expiresMinutes':30}
     if name=='create':
-        kind=d.get('kind'); require(kind in KINDS-{'notification','certificate','recovery'},'Unknown record type')
+        kind=d.get('kind'); require(kind in KINDS-{'notification','certificate','recovery','attendance'},'Unknown record type')
         manager=u['role'] in ('admin','manager','mentor')
-        if kind in ('announcement','project','case-study'): require(manager)
-        elif kind in ('task','enrollment','stipend'): require(can_manage(c,u,pid))
+        if kind=='case-study': require(u['role']=='admin' and not pid)
+        elif kind=='announcement':
+            require(manager and not pid)
+            if u['role']!='admin':
+                require(clean(d.get('cohort')) and clean(d.get('cohort')) in {p.get('cohort') for p in scope(c,u)},'Choose a cohort in your scope')
+        elif kind=='project': require(manager and (not pid or can_manage(c,u,pid)))
+        elif kind in ('task','enrollment','stipend','evaluation'): require(can_manage(c,u,pid))
         else:
             pid=pid or own
             require(pid==own or can_manage(c,u,pid))
         owner=pid or u['id']
         title=clean(d.get('title'),180); require(title,'Title required')
         data={key:clean(d.get(key),16000 if key=='detail' else 254) for key in
-              ('detail','courseId','moduleId','challengeKey','taskId','dueDate','startDate','endDate','cohort','url','amount','hours','date','attachmentId')}
+              ('priority','category','project','detail','courseId','moduleId','challengeKey','taskId','dueDate','startDate','endDate','cohort','url','amount','hours','date','attachmentId')}
         if data['url']: require(data['url'].startswith(('https://','http://')),'Use an http(s) URL')
         if data['courseId']:
             course=catalog(c)['courses'].get(data['courseId']);require(course,'Unknown course')
             if data['moduleId']:require(data['moduleId'].isdigit() and int(data['moduleId']) in {m['id'] for m in course['modules']},'Unknown module')
         if kind=='retake':require(data['courseId'] and data['moduleId'],'Choose a course and module for the retake')
         if kind=='enrollment': require(data['courseId'] in catalog(c)['courses'],'Unknown course')
-        if kind in ('leave','appointment'): require(data['startDate'] and data['endDate']>=data['startDate'],'Valid start/end dates required')
+        validate_period(dict(data,kind=kind))
+        if data['dueDate']: date.fromisoformat(data['dueDate'])
+        if kind=='ticket': require(data['detail'],'Describe the issue')
+        if kind=='evaluation':
+            require(data['detail'],'Enter evaluation feedback')
+            data['date']=datetime.now(WORK_ZONE).date().isoformat()
+        if data['project']:
+            project=record(c,data['project'])
+            require(kind=='task' and project['kind']=='project' and project['owner']==owner,'Select a project assigned to this person')
+        if kind=='task': require(data['priority'] in ('','normal','high','urgent'),'Invalid priority')
         if kind in ('stipend','timesheet'): require(float(data['amount' if kind=='stipend' else 'hours'] or 0)>0,'Enter a positive amount or hours')
         if kind=='timesheet':require(float(data['hours'])<=24,'Hours must not exceed 24 per entry')
         if data['attachmentId']:
@@ -350,6 +415,9 @@ def action(c,u,d):
                 task=record(c,data['taskId']); require(task['kind']=='task' and task['owner']==owner,'Invalid task')
         item=create(c,kind,owner,title=title,**data,status='submitted' if kind in ('submission','leave','retake','appointment','document','timesheet') else 'open',author=u['id'],comments=[])
         audit(c,u,'create-'+kind,item['id'])
+        if not manager and kind in ('ticket','leave','submission','appointment'):
+            mentor=staff(c,owner).get('mentorId')
+            if mentor: notify(c,mentor,title,'New '+kind+' from '+u['name'])
         if manager and owner!=u['id']: notify(c,owner,title,'A new '+kind+' is available in your workspace.')
         return item
     if name in ('update','comment','delete'):
@@ -357,22 +425,27 @@ def action(c,u,d):
         require(item['kind']!='personnel-document','Issued documents cannot be edited')
         announcement_visible=item['kind']=='announcement' and (not item.get('cohort') or item.get('cohort') in {p.get('cohort') for p in scope(c,u)})
         require(manager or item['owner'] in (own,u['id']) or (name=='comment' and announcement_visible))
+        require(item['kind'] not in ('email-outbox','attendance'),'This record is read only')
         if name=='delete':
             require(manager or item['kind'] in ('goal','bookmark')); item['archived']=True
         elif name=='comment':
             text=clean(d.get('text')); require(text,'Comment is empty')
             item.setdefault('comments',[]).append({'text':text,'by':u['name'],'userId':u['id'],'at':now()})
         else:
-            status=d.get('status'); require(status in ('open','blocked','submitted','approved','rejected','completed','read','paid','published','draft'),'Invalid status')
+            status=d.get('status'); require(status in ('open','in-progress','blocked','submitted','approved','rejected','completed','read','paid','published','draft'),'Invalid status')
+            if item['kind']=='ticket': require(manager and status in ('open','completed'),'Reviewer required')
+            if item['kind']=='evaluation': require(manager,'Reviewer required')
             if not manager:
-                require(item['kind'] in ('goal','bookmark','notification','task') and status in ('open','blocked','submitted','completed','read'),'Only a reviewer can approve this record')
-                if item['kind']=='task': require(status in ('blocked','submitted'),'Submit work for review')
+                require(item['kind'] in ('goal','bookmark','notification','task') and status in ('open','in-progress','blocked','submitted','completed','read'),'Only a reviewer can approve this record')
+                if item['kind']=='task':
+                    require(item.get('status') not in ('completed','approved') and status in ('open','blocked','submitted','in-progress'),'Submit work for review')
             item['status']=status
             if manager or item['kind'] in ('goal','bookmark'):
                 for key in ('title','dueDate','url','startDate','endDate'):
                     if key in d:item[key]=clean(d[key],254)
                 if item.get('url'):require(item['url'].startswith(('https://','http://')),'Use an http(s) URL')
-            if d.get('detail') is not None: item['detail']=clean(d['detail'],16000)
+            if item['kind'] in ('leave','appointment') and ('startDate' in d or 'endDate' in d): validate_period(item)
+            if d.get('detail') is not None and (manager or item['kind'] in ('goal','bookmark')): item['detail']=clean(d['detail'],16000)
             if status=='approved' and manager:
                 if item['kind']=='retake':
                     p=staff(c,item['owner']); pr=progress(p,item['courseId']); q=pr.setdefault('quizAttempts',{}).setdefault(str(item['moduleId']),{'attempts':0})
@@ -385,7 +458,11 @@ def action(c,u,d):
                         if key not in pr['passedChallenges']: pr['passedChallenges'].append(key)
                         save_staff(c,p)
                     if item.get('taskId'):
-                        task=record(c,item['taskId']); require(task['owner']==item['owner']); task['status']='completed'; put(c,task)
+                        task=record(c,item['taskId']); require(task['owner']==item['owner']); task['status']='completed'; put(c,task); sync_personnel_task(c,task)
+            if item['kind']=='task': sync_personnel_task(c,item)
+            if not manager and item['kind']=='task' and status in ('blocked','submitted'):
+                mentor=staff(c,own).get('mentorId')
+                if mentor: notify(c,mentor,item['title'],'Task '+status+' by '+u['name'])
             notify(c,item['owner'],item['title'],f"Status updated: {status}. {clean(d.get('feedback'))}")
             if item['kind']=='appointment' and item.get('requesterEmail'):
                 queue_mail(c,item['requesterEmail'],'Consultation request: '+status,'Requested time: '+item.get('startDate','')+'. '+clean(d.get('feedback')))
@@ -443,9 +520,10 @@ def action(c,u,d):
         if not d.get('commit'): return {'preview':parsed}
         credentials=[]
         for p in parsed:
-            password=secrets.token_urlsafe(18); p['internId']='INT-'+secrets.token_hex(4).upper()
+            password=secrets.token_urlsafe(18)
+            if p['type']=='intern': p['internId']='INT-'+secrets.token_hex(4).upper()
             c.execute('INSERT INTO staff (id,email,payload) VALUES (?,?,?)',(p['id'],p['email'],json.dumps(p)))
-            if p['type']=='intern': c.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',(ident(),p['email'],p['name'],'intern',p['id'],S.hash_password(password))); credentials.append({'email':p['email'],'password':password})
+            c.execute('INSERT INTO users VALUES (?,?,?,?,?,?)',(ident(),p['email'],p['name'],p['type'],p['id'],S.hash_password(password))); credentials.append({'email':p['email'],'password':password})
         audit(c,u,'import-staff',len(parsed)); return {'created':len(parsed),'credentials':credentials}
     raise ValueError('Unknown action')
 
@@ -528,12 +606,12 @@ def handle(h,method,path):
             elif path=='/api/platform/download':
                 uid=(d.get('id') or [''])[0]; r=c.execute('SELECT * FROM uploads WHERE id=?',(uid,)).fetchone(); require(r and (u['role']=='admin' or (u['role']=='manager' and r['owner'].startswith('enquiry:')) or r['owner'] in (u.get('person_id'),u['id']) or can_manage(c,u,r['owner'])))
                 h.send_response(200); h.send_header('Content-Type','application/octet-stream'); h.send_header('Content-Disposition','attachment; filename="'+re.sub(r'[^a-zA-Z0-9_.-]','_',r['name'])+'"'); h.send_header('Content-Length',str(len(r['content']))); h.end_headers(); h.wfile.write(r['content']); return True
-            elif path=='/api/course/catalog': require(u['role']=='intern'); result=public_catalog(c,u)
-            elif path=='/api/course/quiz': require(u['role']=='intern' and method=='POST'); result=quiz(c,u,d)
-            elif path=='/api/course/complete': require(u['role']=='intern' and method=='POST'); result=complete(c,u,d)
-            elif path=='/api/course/progress': require(u['role']=='intern' and method=='POST'); result=save_progress(c,u,d)
+            elif path=='/api/course/catalog': require(u['role'] in PERSON_ROLES); result=public_catalog(c,u)
+            elif path=='/api/course/quiz': require(u['role'] in PERSON_ROLES and method=='POST'); result=quiz(c,u,d)
+            elif path=='/api/course/complete': require(u['role'] in PERSON_ROLES and method=='POST'); result=complete(c,u,d)
+            elif path=='/api/course/progress': require(u['role'] in PERSON_ROLES and method=='POST'); result=save_progress(c,u,d)
             elif path=='/api/course/draft':
-                require(u['role']=='intern' and method=='POST'); cid=d.get('courseId'); _,_,mod,p=module(c,u,cid,int(d.get('moduleId',1))); pr=progress(p,cid)
+                require(u['role'] in PERSON_ROLES and method=='POST'); cid=d.get('courseId'); _,_,mod,p=module(c,u,cid,int(d.get('moduleId',1))); pr=progress(p,cid)
                 value=d.get('value',{}); require(isinstance(value,dict) and len(json.dumps(value))<=100000,'Draft is too large'); pr.setdefault('drafts',{})[str(mod['id'])]=value; save_staff(c,p); result={'savedAt':now()}
             else: raise ValueError('Unknown endpoint')
         h.send_json(200,result)

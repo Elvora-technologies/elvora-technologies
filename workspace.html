@@ -1,5 +1,50 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Elvora Workspace</title><script src="assets/js/course-theme.js?v=2"></script><link rel="stylesheet" href="assets/css/workspace.css"></head><body>
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>ELVORA — People &amp; Projects Workspace</title>
+  <link rel="icon" type="image/png" href="assets/images/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/workspace-base.css"><link rel="stylesheet" href="assets/css/workspace.css?v=people2">
+</head>
+<body>
 <section id="workspace-login" class="login-shell" hidden><form id="workspace-login-form" class="login-card"><span class="eyebrow">ELVORA / WORKSPACE</span><h1>Your work.<br>Your next chapter.</h1><p>Sign in to manage projects, learning and your team.</p><label>Email or intern ID<input name="login" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button><a href="reset-password.html">Forgot your password?</a><p id="login-error" role="alert"></p></form></section>
-<div id="workspace-app" class="workspace-shell" hidden><aside class="workspace-sidebar"><a href="index.html" class="workspace-brand">ELVORA<span>WORKSPACE</span></a><nav id="workspace-nav" aria-label="Workspace"></nav><div class="sidebar-bottom"><a id="academy-link" href="intern-course.html">Open academy</a><button data-theme-toggle class="quiet" type="button">Light mode</button><button id="workspace-logout" class="quiet">Sign out</button></div></aside><main class="workspace-main"><header class="workspace-header"><div><span class="eyebrow" id="workspace-role"></span><h1 id="workspace-heading">Overview</h1></div><div id="workspace-identity"></div></header><div id="workspace-notice" role="status" aria-live="polite"></div><div id="workspace-content"></div></main></div>
+<div id="workspace-app" hidden>
+  <header class="ws-topbar">
+    <div class="ws-topbar-left">
+      <button type="button" class="ws-mobile-menu-btn" id="ws-mobile-menu-btn" aria-label="Toggle sidebar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <a href="index.html" class="ws-brand" title="Back to Elvora Technologies">
+        <span class="ws-brand-mark">E</span>
+        <span class="ws-brand-text">
+          <strong>ELVORA</strong>
+          <small>People &amp; Projects</small>
+        </span>
+      </a>
+    </div>
+
+    <div class="ws-topbar-right">
+      <span id="workspace-identity"></span>
+      <button id="workspace-refresh" class="ws-btn ws-btn-secondary">Refresh</button>
+      <button id="workspace-logout" class="ws-btn ws-btn-primary">Sign out</button>
+    </div>
+  </header>
+  <div class="ws-shell">
+    <aside class="ws-sidebar" id="ws-sidebar"><nav id="workspace-nav" aria-label="Workspace"></nav>
+      <button class="ws-nav-item" id="workspace-password">Change password</button><a class="ws-nav-item" id="academy-link" href="intern-course.html">Open academy</a>
+    </aside>
+    <main class="ws-main">
+      <span class="ws-kicker" id="workspace-role"></span>
+      <h1 class="ws-page-title" id="workspace-heading"></h1>
+      <div id="workspace-notice" role="status" aria-live="polite"></div>
+      <div id="workspace-content"></div>
+    </main>
+  </div>
+</div>
 <dialog id="workspace-dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" class="quiet" aria-label="Close dialog">✕</button></div><form id="workspace-form"><div id="dialog-fields"></div><p id="dialog-error" role="alert"></p><div class="dialog-actions"><button type="button" id="dialog-cancel" class="quiet">Cancel</button><button id="dialog-submit" class="primary" type="submit">Save</button></div></form></dialog>
-<script src="assets/js/workspace.js"></script></body></html>
+<script src="assets/js/workspace.js?v=people2"></script></body></html>

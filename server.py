@@ -242,9 +242,11 @@ class Handler(SimpleHTTPRequestHandler):
                 rows = connection.execute("SELECT id,created_at,payload FROM enquiries ORDER BY created_at DESC").fetchall()
             return self.send_json(200, [{**json.loads(r["payload"]), "id": r["id"], "submittedAt": r["created_at"]} for r in rows])
         if path == "/api/course/me":
-            user = self.require("intern")
+            user = self.require()
             if not user:
                 return
+            if user["role"] not in platform_core.PERSON_ROLES:
+                return self.send_json(403, {"error":"Personnel account required"})
             with db() as connection:
                 row = connection.execute("SELECT payload FROM staff WHERE id=?", (user["person_id"],)).fetchone()
             return self.send_json(200, json.loads(row["payload"]) if row else {"error": "Record unavailable"})
@@ -350,16 +352,18 @@ class Handler(SimpleHTTPRequestHandler):
                 if not self.require("admin", mutation=True):
                     return
                 member = validate_member(data)
-                password = None
+                password = secrets.token_urlsafe(18)
                 if member["type"] == "intern":
                     member["internId"] = "INT-" + secrets.token_hex(4).upper()
-                    password = secrets.token_urlsafe(14)
                 with db() as connection:
                     connection.execute("INSERT INTO staff (id,email,payload) VALUES (?,?,?)", (member["id"], member["email"], json.dumps(member)))
-                    if password:
-                        connection.execute("INSERT INTO users VALUES (?,?,?,?,?,?)", (
-                            str(uuid.uuid4()), member["email"], member["name"], "intern", member["id"], hash_password(password)))
-                    platform_core.create(connection,'task',member['id'],title=member['task']['title'] or 'Onboarding',detail=member['task']['notes'],dueDate=member['task']['deadline'],status='open',comments=[])
+                    connection.execute("INSERT INTO users VALUES (?,?,?,?,?,?)", (
+                        str(uuid.uuid4()), member["email"], member["name"], member["type"], member["id"], hash_password(password)))
+                    task=member['task']
+                    assigned=platform_core.create(connection,'task',member['id'],title=task['title'] or 'Onboarding',
+                        detail=task['notes'],dueDate=task['deadline'],priority=task['priority'],status='open',comments=[])
+                    task['recordId']=assigned['id']
+                    platform_core.save_staff(connection,member)
                     platform_core.audit(connection,self.session(),'create-person',member['id'])
                 return self.send_json(201, {"member": member, "initialPassword": password})
             return self.send_json(404, {"error": "Unknown endpoint"})
@@ -402,7 +406,19 @@ class Handler(SimpleHTTPRequestHandler):
                     member.setdefault("taskHistory", []).append({**member["task"], "at": entry["at"]})
                 else:
                     raise ValueError("Unknown update")
-                connection.execute("UPDATE staff SET payload=? WHERE id=?", (json.dumps(member), person_id))
+                current=member['task']
+                values=dict(title=current.get('title') or 'Assignment',detail=current.get('notes',''),
+                    dueDate=current.get('deadline',''),priority=current.get('priority','normal'),
+                    status={'on-track':'in-progress','in-review':'submitted'}.get(current['status'],current['status']))
+                if current.get('recordId'):
+                    assigned=platform_core.record(connection,current['recordId'])
+                    platform_core.require(assigned['owner']==person_id and assigned['kind']=='task')
+                    assigned.update(values)
+                    platform_core.put(connection,assigned)
+                else:
+                    assigned=platform_core.create(connection,'task',person_id,comments=[],**values)
+                    current['recordId']=assigned['id']
+                platform_core.save_staff(connection,member)
             return self.send_json(200, member)
         except (ValueError, TypeError) as error:
             return self.send_json(400, {"error": str(error)})

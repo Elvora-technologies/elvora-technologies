@@ -270,7 +270,7 @@ function initEventListeners() {
         addForm.reset();
         showToast(`Added ${result.member.name}`);
         if (result.initialPassword) {
-          alert(`Intern login credentials — copy and give directly to ${result.member.name}:\nIntern ID: ${result.member.internId}\nEmail: ${result.member.email}\nPassword: ${result.initialPassword}\nThis password is shown only once.`);
+          alert(`Workspace login credentials — copy and give directly to ${result.member.name}:\nAccount: ${result.member.internId || result.member.email}\nEmail: ${result.member.email}\nPassword: ${result.initialPassword}\nThis password is shown only once.`);
         }
       } catch (error) { alert(`Could not add person: ${error.message}`); }
     });

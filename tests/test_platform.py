@@ -27,6 +27,90 @@ class PlatformTests(unittest.TestCase):
             except ValueError:value=raw
             return r.status,value,r.headers.get('Set-Cookie','').split(';')[0]
     def action(self,data,admin=False):return self.req('/api/platform/action',data,self.ac if admin else self.ic,self.admin['csrf'] if admin else self.intern['csrf'])
+    def test_workspace_personnel_and_scoped_reviews(self):
+        path='/api/platform/workspace'
+        self.assertEqual(self.req(path)[0],401)
+        def login(email,password):
+            status,session,cookie=self.req('/api/auth/login',{'login':email,'password':password})
+            self.assertEqual(status,200)
+            return cookie,session['csrf']
+        def team(role):
+            email=role+'@example.org'
+            _,created,_=self.action({'action':'account','role':role,'name':role,'login':email,'cohorts':['A']},True)
+            return login(email,created['initialPassword'])
+        mentor,mc=team('mentor')
+        manager,_=team('manager')
+        get=lambda cookie:self.req(path,cookie=cookie)[1]
+        self.assertEqual(get(mentor)['people'],[])
+        mid=get(mentor)['user']['id']
+        self.assertEqual(self.action({'action':'profile','personId':self.pid,'mentorId':mid,'cohort':'A'},True)[0],200)
+        _,employee,_=self.req('/api/staff',{'type':'employee','role':'Engineer','email':'staff@example.org','name':'Staff','startDate':'2025-01-01'},self.ac,self.admin['csrf'])
+        ec,csrf=login('staff@example.org',employee['initialPassword'])
+        self.assertEqual(get(ec)['user']['role'],'employee')
+        self.assertEqual(self.req('/api/course/me',cookie=ec)[1]['id'],employee['member']['id'])
+        self.assertEqual(self.req('/api/course/catalog',cookie=ec)[0],200)
+        self.assertEqual(self.req('/api/course/me',cookie=mentor)[0],403)
+        for cookie in (manager,mentor,self.ic):
+            self.assertEqual([p['id'] for p in get(cookie)['people']],[self.pid])
+        def review(data):return self.req('/api/platform/action',data,mentor,mc)
+        ticket=self.action({'action':'create','kind':'ticket','title':'Missing access','detail':'Please review'})[1]
+        self.assertIn(ticket['id'],[r['id'] for r in get(mentor)['records']])
+        self.assertNotIn(ticket['id'],[r['id'] for r in get(ec)['records']])
+        close={'action':'update','id':ticket['id'],'status':'completed','feedback':'Resolved'}
+        self.assertEqual(self.action(close)[0],400)
+        self.assertEqual(review(close)[0],200)
+        evaluation={'action':'create','kind':'evaluation','personId':self.pid,'title':'Weekly review','detail':'Good progress'}
+        self.assertEqual(self.action(evaluation)[0],400)
+        self.assertEqual(review(dict(evaluation,personId=employee['member']['id']))[0],400)
+        self.assertEqual(review(evaluation)[0],200)
+        self.assertEqual(self.req('/api/platform/action',evaluation,ec,csrf)[0],400)
+        task=review({'action':'create','kind':'task','title':'Demo','personId':self.pid})[1]
+        update={'action':'update','id':task['id'],'status':'submitted'}
+        self.assertEqual(self.action(update)[0],200)
+        self.assertEqual(self.action(dict(update,status='completed'))[0],400)
+        self.assertEqual(review(dict(update,status='completed'))[0],200)
+        self.assertEqual(self.action(update)[0],400)
+        self.req('/api/auth/logout',{},self.ic,self.intern['csrf'])
+        self.assertEqual(self.req(path,cookie=self.ic)[0],401)
+        cookie,_=login('platform@example.com',self.password)
+        saved=next(r for r in get(cookie)['records'] if r['id']==ticket['id'])
+        self.assertEqual(saved['comments'][0]['text'],'Resolved')
+
+    def test_portal_task_round_trip(self):
+        task={'title':'Prepare release','priority':'high','status':'on-track','deadline':'2027-02-01','notes':'Test first'}
+        def patch(action):
+            status,member,_=self.req('/api/staff/'+self.pid,{'action':action,'task':task},self.ac,self.admin['csrf'],'PATCH')
+            self.assertEqual(status,200,member)
+            return member['task']['recordId']
+        key=patch('assign')
+        task['progress']=50
+        self.assertEqual(patch('progress'),key)
+        work=self.req('/api/platform/workspace',cookie=self.ic)[1]
+        self.assertEqual([r['id'] for r in work['records'] if r['title']==task['title']],[key])
+        self.assertEqual(self.action({'action':'update','id':key,'status':'submitted'})[0],200)
+        self.assertEqual(self.req('/api/staff',cookie=self.ac)[1][0]['task']['status'],'in-review')
+        self.assertEqual(self.action({'action':'update','id':key,'status':'completed'},True)[0],200)
+        self.assertEqual(self.req('/api/staff',cookie=self.ac)[1][0]['task']['progress'],100)
+
+    def test_workspace_time_integrity(self):
+        from datetime import datetime,timedelta
+        import platform_core
+        for kind in ('leave','appointment'):
+            data={'action':'create','kind':kind,'title':'Time','startDate':'2027-01-04','endDate':'2027-01-03'}
+            self.assertEqual(self.action(data)[0],400)
+            self.assertEqual(self.action(dict(data,endDate='invalid'))[0],400)
+            self.assertEqual(self.action(dict(data,endDate='2027-01-05'))[0],200)
+        self.assertEqual(self.action({'action':'create','kind':'attendance','title':'Fake'})[0],400)
+        clock={'action':'clock','operation':'in'}
+        item=self.action(clock)[1]
+        self.assertEqual(self.action(clock)[0],400)
+        with server.db() as c:
+            item['checkIn']=(datetime.fromisoformat(item['checkIn'])-timedelta(minutes=90)).isoformat()
+            platform_core.put(c,item)
+        result=self.action(dict(clock,operation='out'))[1]
+        self.assertAlmostEqual(result['hours'],1.5,places=1)
+        self.assertEqual(self.action(clock)[0],400)
+
     def test_personnel_documents_privacy_and_completion(self):
         data={'action':'personnel-document','personId':self.pid,'documentType':'offer','role':'Engineer','startDate':'2026-01-01','endDate':'2026-02-01','compensation':'Private terms','includeStamp':True}
         self.assertEqual(self.action(data)[0],400)
